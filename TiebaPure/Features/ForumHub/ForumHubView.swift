@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct ForumHubView: View {
+    private static let recentPreviewCount = 4
+
     @EnvironmentObject private var environment: AppEnvironment
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     let account: Account?
@@ -13,10 +15,12 @@ struct ForumHubView: View {
     @State private var didLoadFollowed = false
     @State private var followedError: String?
     @State private var forumInput = ""
+    @FocusState private var isForumFieldFocused: Bool
     @State private var navigationPath: [ForumHubNavigationRoute] = []
     @State private var splitDetailPath: [ReaderSplitThreadRoute] = []
     @State private var requestGeneration = 0
     @State private var loadTask: Task<[Forum], Error>?
+    @State private var showsAllRecentForums = false
     @State private var isManagingRecentForums = false
     @State private var showsClearRecentConfirmation = false
     @State private var showsRecentStorageError = false
@@ -42,76 +46,13 @@ struct ForumHubView: View {
     }
 
     private var hubCards: some View {
-        ReaderCardStack {
-            ForumHubCard {
-                HStack(spacing: TiebaPureTheme.Spacing.sm) {
-                    TextField("输入吧名", text: $forumInput)
-                        .frame(minHeight: 44)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .submitLabel(.go)
-                        .onSubmit { openForum(named: forumInput) }
+        let recentForums = visibleRecentForums
+        let followedForums = visibleFollowedForums
+        return ReaderCardStack {
+            forumEntryCard
 
-                    Button {
-                        openForum(named: forumInput)
-                    } label: {
-                        Image(systemName: "arrow.right.circle")
-                            .font(.system(size: TiebaPureTheme.IconSize.toolbar))
-                    }
-                    .buttonStyle(.plain)
-                    .minTouchTarget()
-                    .disabled(forumInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    .accessibilityLabel("进入贴吧")
-                }
-            } header: {
-                Text("打开贴吧")
-                    .accessibilityAddTraits(.isHeader)
-            }
-
-            if visibleRecentForums.isEmpty == false {
-                ForumHubCard {
-                    ForumTileGrid(
-                        tiles: visibleRecentForums.map { recent in
-                            ForumTile(
-                                id: recent.id,
-                                title: recent.displayName,
-                                avatarURL: recent.avatarURL,
-                                forum: recent.forum
-                            )
-                        },
-                        isManaging: isManagingRecentForums,
-                        onOpen: openForum,
-                        onDelete: { id in removeRecentForums(ids: [id]) }
-                    )
-                } header: {
-                    HStack {
-                        Text("最近浏览")
-                            .accessibilityAddTraits(.isHeader)
-                        Spacer(minLength: TiebaPureTheme.Spacing.sm)
-                        if isManagingRecentForums {
-                            Button("清空") {
-                                showsClearRecentConfirmation = true
-                            }
-                            .font(.footnote)
-                            .accessibilityLabel("清空最近浏览的贴吧")
-                            .accessibilityIdentifier("forum-hub-recent-clear")
-
-                            Button("完成") {
-                                isManagingRecentForums = false
-                            }
-                            .font(.footnote.weight(.semibold))
-                            .padding(.leading, TiebaPureTheme.Spacing.sm)
-                            .accessibilityIdentifier("forum-hub-recent-manage-done")
-                        } else {
-                            Button("管理") {
-                                isManagingRecentForums = true
-                            }
-                            .font(.footnote)
-                            .accessibilityLabel("管理最近浏览的贴吧")
-                            .accessibilityIdentifier("forum-hub-recent-manage")
-                        }
-                    }
-                }
+            if !recentForums.isEmpty {
+                recentForumsCard(recentForums)
             }
 
             ForumHubCard {
@@ -119,7 +60,7 @@ struct ForumHubView: View {
                     if isLoadingFollowed && didLoadFollowed == false {
                         ProgressView()
                             .accessibilityLabel("正在加载关注贴吧")
-                    } else if let followedError, visibleFollowedForums.isEmpty {
+                    } else if let followedError, followedForums.isEmpty {
                         VStack(alignment: .leading, spacing: TiebaPureTheme.Spacing.xs) {
                             Text("加载失败")
                                 .font(.body.weight(.semibold))
@@ -133,7 +74,7 @@ struct ForumHubView: View {
                             .minTouchTarget()
                             .accessibilityHint("重新加载关注贴吧")
                         }
-                    } else if visibleFollowedForums.isEmpty {
+                    } else if followedForums.isEmpty {
                         Text("没有关注贴吧")
                             .foregroundStyle(.secondary)
                     } else {
@@ -143,7 +84,7 @@ struct ForumHubView: View {
                             }
                         }
                         ForumTileGrid(
-                            tiles: visibleFollowedForums.map { forum in
+                            tiles: followedForums.map { forum in
                                 ForumTile(
                                     id: "\(forum.id)-\(forum.name)",
                                     title: forum.displayName,
@@ -151,7 +92,6 @@ struct ForumHubView: View {
                                     forum: forum
                                 )
                             },
-                            isManaging: false,
                             onOpen: openForum,
                             onDelete: nil
                         )
@@ -161,20 +101,17 @@ struct ForumHubView: View {
                         .foregroundStyle(.secondary)
                 }
             } header: {
-                HStack {
-                    Text("关注贴吧")
-                        .accessibilityAddTraits(.isHeader)
-                    Spacer(minLength: TiebaPureTheme.Spacing.sm)
-                    if account != nil, visibleFollowedForums.isEmpty == false {
+                ForumHubSectionHeader(title: "关注贴吧", symbol: "star", count: followedForums.count) {
+                    if account != nil, !followedForums.isEmpty {
                         if signCoordinator.isRunning {
                             ProgressView()
                                 .controlSize(.small)
+                                .minTouchTarget()
                                 .accessibilityLabel("正在签到")
                         } else {
-                            Button("一键签到") {
+                            sectionAction("一键签到", symbol: "checkmark.circle") {
                                 startSignAllFollowedForums()
                             }
-                            .font(.footnote)
                             .accessibilityLabel("为关注的贴吧签到")
                             .accessibilityIdentifier("forum-hub-sign-all")
                         }
@@ -182,6 +119,110 @@ struct ForumHubView: View {
                 }
             }
         }
+    }
+
+    private var forumEntryCard: some View {
+        let canOpen = !forumInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        return ForumHubCard {
+            HStack(spacing: TiebaPureTheme.Spacing.xs) {
+                TextField("输入吧名", text: $forumInput)
+                    .focused($isForumFieldFocused)
+                    .frame(minHeight: 44)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .submitLabel(.go)
+                    .onSubmit { openForum(named: forumInput) }
+
+                Button {
+                    openForum(named: forumInput)
+                } label: {
+                    Image(systemName: "arrow.forward")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(canOpen ? TiebaPureTheme.ColorToken.primaryAccent : Color.secondary)
+                        .frame(width: 28, height: 28)
+                        .background(
+                            canOpen ? TiebaPureTheme.ColorToken.primaryAccent.opacity(0.12) : .clear,
+                            in: RoundedRectangle(cornerRadius: TiebaPureTheme.Radius.media)
+                        )
+                        .minTouchTarget()
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(!canOpen)
+                .accessibilityLabel("进入贴吧")
+            }
+            .padding(.leading, TiebaPureTheme.Spacing.sm)
+            .readerFieldSurface(isFocused: isForumFieldFocused)
+        } header: {
+            ForumHubSectionHeader(title: "打开贴吧", symbol: "magnifyingglass", count: 0) {
+                EmptyView()
+            }
+        }
+    }
+
+    private func recentForumsCard(_ forums: [RecentForum]) -> some View {
+        let limit = isManagingRecentForums || showsAllRecentForums ? forums.count : Self.recentPreviewCount
+        return ForumHubCard {
+            ForumTileGrid(
+                tiles: forums.prefix(limit).map { recent in
+                    ForumTile(id: recent.id, title: recent.displayName, avatarURL: recent.avatarURL, forum: recent.forum)
+                },
+                onOpen: openForum,
+                onDelete: isManagingRecentForums ? { id in removeRecentForums(ids: [id]) } : nil
+            )
+        } header: {
+            ForumHubSectionHeader(title: "最近浏览", symbol: "clock", count: forums.count) {
+                HStack(spacing: TiebaPureTheme.Spacing.xs) {
+                    if isManagingRecentForums {
+                        sectionAction("清空", role: .destructive) {
+                            showsClearRecentConfirmation = true
+                        }
+                        .accessibilityLabel("清空最近浏览的贴吧")
+                        .accessibilityIdentifier("forum-hub-recent-clear")
+
+                        sectionAction("完成") {
+                            isManagingRecentForums = false
+                        }
+                        .accessibilityIdentifier("forum-hub-recent-manage-done")
+                    } else {
+                        if forums.count > Self.recentPreviewCount {
+                            sectionAction(showsAllRecentForums ? "收起" : "全部") {
+                                showsAllRecentForums.toggle()
+                            }
+                            .accessibilityLabel(showsAllRecentForums ? "收起最近浏览的贴吧" : "查看全部最近浏览的贴吧")
+                            .accessibilityIdentifier("forum-hub-recent-toggle")
+                        }
+                        sectionAction("管理") {
+                            isManagingRecentForums = true
+                        }
+                        .accessibilityLabel("管理最近浏览的贴吧")
+                        .accessibilityIdentifier("forum-hub-recent-manage")
+                    }
+                }
+            }
+        }
+    }
+
+    private func sectionAction(
+        _ title: LocalizedStringKey,
+        symbol: String? = nil,
+        role: ButtonRole? = nil,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(role: role, action: action) {
+            HStack(spacing: TiebaPureTheme.Spacing.xxs) {
+                if let symbol {
+                    Image(systemName: symbol)
+                        .accessibilityHidden(true)
+                }
+                Text(title)
+            }
+            .font(.footnote.weight(.medium))
+            .foregroundStyle(role == .destructive ? Color.red : TiebaPureTheme.ColorToken.primaryAccent)
+            .minTouchTarget()
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     private var hubColumn: some View {
@@ -347,6 +388,7 @@ struct ForumHubView: View {
         // with it, so managing has to end here rather than on the next tap.
         if visibleRecentForums.isEmpty {
             isManagingRecentForums = false
+            showsAllRecentForums = false
         }
     }
 
@@ -356,6 +398,7 @@ struct ForumHubView: View {
             return
         }
         isManagingRecentForums = false
+        showsAllRecentForums = false
     }
 
     private var visibleFollowedForums: [Forum] {
@@ -664,86 +707,123 @@ private struct ForumHubCard<Content: View, Header: View>: View {
     }
 }
 
-/// Keep the icon grid at ordinary sizes. At accessibility sizes the name
-/// needs the card's full width instead of a single truncated grid cell.
+private struct ForumHubSectionHeader<Actions: View>: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    let title: LocalizedStringKey
+    let symbol: String
+    let count: Int
+    @ViewBuilder let actions: () -> Actions
+
+    var body: some View {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+            : AnyLayout(HStackLayout(spacing: TiebaPureTheme.Spacing.xs))
+        layout {
+            HStack(spacing: TiebaPureTheme.Spacing.xs) {
+                Image(systemName: symbol)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 28, height: 28)
+                    .background(
+                        TiebaPureTheme.ColorToken.readerTertiarySurface,
+                        in: RoundedRectangle(cornerRadius: TiebaPureTheme.Radius.media)
+                    )
+                    .accessibilityHidden(true)
+                Text(title)
+                    .font(.headline)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityValue(count > 0 ? "\(count) 个贴吧" : "")
+                if count > 0 {
+                    Text(count, format: .number)
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            actions()
+        }
+    }
+}
+
 private struct ForumTileGrid: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let tiles: [ForumTile]
-    let isManaging: Bool
     let onOpen: (Forum) -> Void
     let onDelete: ((String) -> Void)?
 
     private var columns: [GridItem] {
-        if dynamicTypeSize.isAccessibilitySize { return [GridItem(.flexible())] }
-        return [GridItem(.adaptive(minimum: 76, maximum: 120), spacing: TiebaPureTheme.Spacing.sm)]
+        let singleColumn = dynamicTypeSize.isAccessibilitySize || onDelete != nil || tiles.count < 2
+        return Array(repeating: GridItem(.flexible(), spacing: TiebaPureTheme.Spacing.xs), count: singleColumn ? 1 : 2)
     }
 
     var body: some View {
-        LazyVGrid(columns: columns, spacing: TiebaPureTheme.Spacing.md) {
+        LazyVGrid(columns: columns, spacing: TiebaPureTheme.Spacing.xs) {
             ForEach(tiles) { tile in
                 ForumTileButton(
                     tile: tile,
-                    usesRow: dynamicTypeSize.isAccessibilitySize,
-                    isManaging: isManaging,
+                    wrapsName: dynamicTypeSize.isAccessibilitySize || onDelete != nil,
                     onOpen: { onOpen(tile.forum) },
                     onDelete: onDelete.map { delete in { delete(tile.id) } }
                 )
             }
         }
-        .padding(.top, TiebaPureTheme.Spacing.xxs)
     }
 }
 
 private struct ForumTileButton: View {
     let tile: ForumTile
-    let usesRow: Bool
-    let isManaging: Bool
+    let wrapsName: Bool
     let onOpen: () -> Void
     let onDelete: (() -> Void)?
 
-    private var layout: AnyLayout {
-        usesRow
-            ? AnyLayout(HStackLayout(spacing: TiebaPureTheme.Spacing.sm))
-            : AnyLayout(VStackLayout(spacing: TiebaPureTheme.Spacing.xs))
+    var body: some View {
+        if let onDelete {
+            tileSurface {
+                HStack(spacing: TiebaPureTheme.Spacing.xs) {
+                    identity
+                    Button(role: .destructive, action: onDelete) {
+                        Image(systemName: "minus.circle")
+                            .foregroundStyle(.red)
+                            .minTouchTarget()
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("删除\(tile.title)")
+                    .accessibilityIdentifier("forum-hub-recent-delete")
+                }
+            }
+        } else {
+            Button(action: onOpen) {
+                tileSurface { identity }
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("进入\(tile.title)")
+            .accessibilityIdentifier("forum-hub-forum-row")
+        }
     }
 
-    var body: some View {
-        Button {
-            // Managing is a separate mode: a tap there is almost always aimed
-            // at the delete badge, so opening the forum would fight the user.
-            guard isManaging == false else { return }
-            onOpen()
-        } label: {
-            layout {
-                AvatarView(url: tile.avatarURL, title: tile.title, size: 52)
+    private var identity: some View {
+        HStack(spacing: TiebaPureTheme.Spacing.xs) {
+            AvatarView(url: tile.avatarURL, title: tile.title, size: TiebaPureTheme.AvatarSize.small, style: .forum)
+                .accessibilityHidden(true)
+            Text(tile.title)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(.primary)
+                .lineLimit(wrapsName ? nil : 2)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
 
-                Text(tile.title)
-                    .font(.caption)
-                    .foregroundStyle(.primary)
-                    .lineLimit(usesRow ? nil : 1)
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(.trailing, usesRow && isManaging ? 44 : 0)
-            .frame(maxWidth: .infinity, alignment: usesRow ? .leading : .center)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(isManaging ? tile.title : "进入\(tile.title)")
-        .accessibilityIdentifier("forum-hub-forum-row")
-        .overlay(alignment: .topTrailing) {
-            if isManaging, let onDelete {
-                Button(action: onDelete) {
-                    Image(systemName: "minus.circle.fill")
-                        .font(.system(size: 20))
-                        .symbolRenderingMode(.palette)
-                        .foregroundStyle(Color.white, Color.red)
-                }
-                .buttonStyle(.plain)
-                .minTouchTarget()
-                .accessibilityLabel("删除\(tile.title)")
-                .accessibilityIdentifier("forum-hub-recent-delete")
-            }
-        }
+    private func tileSurface<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: TiebaPureTheme.Radius.media)
+        return content()
+            .padding(.horizontal, TiebaPureTheme.Spacing.xs)
+            .padding(.vertical, TiebaPureTheme.Spacing.xxs)
+            .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+            .background(TiebaPureTheme.ColorToken.readerTertiarySurface, in: shape)
+            .contentShape(shape)
     }
 }

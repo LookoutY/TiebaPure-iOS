@@ -8,13 +8,16 @@
 
 ## 来源与修改
 
-本仓库是 [infinityf4p/TiebaPure-iOS](https://github.com/infinityf4p/TiebaPure-iOS) 的衍生版本，基于上游 [v1.4.15（`5a87225`）](https://github.com/infinityf4p/TiebaPure-iOS/commit/5a87225190d6a79b1e3ad3b7d846edd407d416c7)。当前源码版本为 **1.5.2（Build 62）**，不是上游正式发行版。保留上游及第三方许可，本衍生版本继续采用 [GPL-3.0-only](LICENSE)。
+本仓库是 [infinityf4p/TiebaPure-iOS](https://github.com/infinityf4p/TiebaPure-iOS) 的衍生版本，基于上游 [v1.4.15（`5a87225`）](https://github.com/infinityf4p/TiebaPure-iOS/commit/5a87225190d6a79b1e3ad3b7d846edd407d416c7)。当前源码版本为 **1.5.5（Build 65）**，不是上游正式发行版。保留上游及第三方许可，本衍生版本继续采用 [GPL-3.0-only](LICENSE)。
 
-相对上游的三轮修改（2026-12-23 整理）：
+相对上游的修改：
 
 - **1.5.0 / 60：** 适配 iPhone Duo 系统竖排工具栏与可拖动双栏，切换尺寸时保留当前帖子；修复 iOS 27 首页重选刷新，改进深色层次、排版和媒体预览。
 - **1.5.1 / 61：** 首页、吧列表、主帖与回复统一为圆角卡片，搜索、消息、个人帖子和离线阅读复用相同组件；进吧列表在辅助功能大字号下改用单列。
 - **1.5.2 / 62：** 统一发帖和回复入口、编辑器及附件工具的外观，按键盘和工具区调整编辑空间；收藏、历史、关注、粉丝和设置沿用卡片或表单样式。本轮不改变发帖、回复、草稿、收藏或登录的业务规则。
+- **1.5.3 / 63：** iPhone Duo 折叠时保留系统竖排工具栏，让它浮在阅读卡片上，不再独占一列；正文和按钮避开工具栏，展开双栏和回复编辑界面不变。
+- **1.5.4 / 64：** 标题、摘要、正文和媒体一起延伸到竖排工具栏下方，而不只是加宽卡片。点赞、菜单、筛选等操作行仍避开工具栏。
+- **1.5.5 / 65：** 统一进吧页的输入框、分区图标和吧标，最近浏览与关注贴吧改用横向的贴吧卡片。最近浏览默认展示 4 条，全部记录仍可展开；管理与辅助功能大字号使用单列。
 
 ## 截图
 
@@ -51,13 +54,14 @@
 - 关键词 / 用户 / 贴吧屏蔽
 - 浏览历史支持搜索、筛选和批量管理，上限 500 条；阅读位置自动恢复，上限 500 条
 - iPhone Duo 和 iPad 宽屏双栏阅读，拖动中间的分隔线可调整栏宽（iOS / iPadOS 26 及以上）；收起到窄屏时保留正在阅读的帖子
+- iPhone Duo 折叠时，首页、吧内、搜索结果和帖子中的文字和媒体可在系统竖排工具栏下滚动；独立操作按钮避开工具栏
 - 外观可跟随系统或手动选择浅色 / 深色，支持「减弱动态效果」
 - 深链接 `tiebapure://thread/...`、`tiebapure://forum/...`，以及 Safari 分享菜单中的「用 TiebaPure 打开」
 
 
 ## 下载
 
-1.5.2 的 **未签名** IPA 不进入源码提交，发布时作为本仓库 [`v1.5.2` Release](https://github.com/LookoutY/TiebaPure-iOS/releases/tag/v1.5.2) 的附件提供。安装前需要使用自己的证书签名。[上游 Releases](https://github.com/infinityf4p/TiebaPure-iOS/releases/latest) 不包含本衍生版本。
+从本仓库 [`v1.5.5` Release](https://github.com/LookoutY/TiebaPure-iOS/releases/tag/v1.5.5) 下载 **未签名** IPA。IPA 不进入源码提交，安装前需要使用自己的证书签名。[`v1.5.2` Release](https://github.com/LookoutY/TiebaPure-iOS/releases/tag/v1.5.2) 仍保留；[上游 Releases](https://github.com/infinityf4p/TiebaPure-iOS/releases/latest) 不包含本衍生版本。
 
 ## 构建
 

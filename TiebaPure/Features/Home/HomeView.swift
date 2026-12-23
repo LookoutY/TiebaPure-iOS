@@ -551,6 +551,7 @@ struct HomeView: View {
             await reload()
         }
         .background(TiebaPureTheme.ColorToken.readerGroupedBackground)
+        .readerContentUnderVerticalBar()
     }
 
     private func reload() async {

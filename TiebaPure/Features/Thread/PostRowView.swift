@@ -60,6 +60,7 @@ struct PostRowView: View {
                         : "thread-like-button-\(post.id)",
                     onOpenUser: onOpenUser.map { open in { open(post.author) } }
                 )
+                .readerCardControlsClearOfBar()
 
                 VStack(alignment: .leading, spacing: ThreadReplyLayout.bodyStackSpacing) {
                     if isMainPost, let threadTitle, threadTitle.isEmpty == false {
@@ -102,6 +103,7 @@ struct PostRowView: View {
                         onReply: onReply,
                         placement: metadataPlacement
                     )
+                    .readerCardControlsClearOfBar()
 
                     if post.previewSubposts.isEmpty == false {
                         SubpostPreviewView(

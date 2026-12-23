@@ -339,7 +339,7 @@ struct ForumThreadsView: View {
             }
         }
         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-        .padding(.horizontal, TiebaPureTheme.Spacing.xs)
+        .readerCardControlPadding(TiebaPureTheme.Spacing.xs)
         .readerCardSurface()
         .accessibilityElement(children: .contain)
         .accessibilityLabel("帖子分类")
@@ -434,6 +434,7 @@ struct ForumThreadsView: View {
                 await reload()
             }
             .background(TiebaPureTheme.ColorToken.readerGroupedBackground)
+            .readerContentUnderVerticalBar()
         }
     }
 
@@ -479,7 +480,7 @@ struct ForumThreadsView: View {
                                 .foregroundStyle(.secondary)
                         }
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                        .padding(.horizontal, TiebaPureTheme.Spacing.md)
+                        .readerCardControlPadding(TiebaPureTheme.Spacing.md)
                         .contentShape(Rectangle())
                         .readerCardSurface()
                     }
@@ -1137,6 +1138,7 @@ struct ForumThreadRow: View {
                         .accessibilityIdentifier("thread-forum-menu-\(thread.id)")
                     }
                 }
+                .readerCardControlsClearOfBar()
 
                 if dynamicTypeSize.isAccessibilitySize && !badgeItems.isEmpty {
                     HStack(spacing: TiebaPureTheme.Spacing.xxs) { threadBadges }
@@ -1178,6 +1180,7 @@ struct ForumThreadRow: View {
                     commentsAccessibilityIdentifier: commentsAccessibilityIdentifier,
                     likesAccessibilityIdentifier: likesAccessibilityIdentifier
                 )
+                .readerCardControlsClearOfBar()
             }
         }
     }

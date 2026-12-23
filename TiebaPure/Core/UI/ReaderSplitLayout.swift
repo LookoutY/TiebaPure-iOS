@@ -62,13 +62,50 @@ extension EnvironmentValues {
         set { self[ReaderSplitListColumnKey.self] = newValue }
     }
 
-    var readerUsesVerticalBar: Bool {
+    var readerVerticalBarEdges: Edge.Set {
         #if canImport(SwiftUI, _version: 8.1)
         if #available(iOS 27.1, *) {
-            return toolbarVerticalEdge != nil
+            if toolbarVerticalEdge == .leading { return .leading }
+            if toolbarVerticalEdge == .trailing { return .trailing }
         }
         #endif
-        return false
+        return []
+    }
+
+    var readerUsesVerticalBar: Bool {
+        !readerVerticalBarEdges.isEmpty
+    }
+}
+
+extension View {
+    func readerContentUnderVerticalBar() -> some View {
+        modifier(ReaderContentUnderVerticalBar())
+    }
+}
+
+private struct ReaderContentUnderVerticalBar: ViewModifier {
+    @Environment(\.readerVerticalBarEdges) private var barEdges
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.readerCardLayout) private var layout
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if horizontalSizeClass == .compact, layout == .standard, !reduceTransparency, !barEdges.isEmpty {
+            GeometryReader { proxy in
+                // Only control rows use the original inset; text and media scroll under the bar.
+                content
+                    .environment(\.readerBarSafeArea, EdgeInsets(
+                        top: 0,
+                        leading: barEdges.contains(.leading) ? proxy.safeAreaInsets.leading : 0,
+                        bottom: 0,
+                        trailing: barEdges.contains(.trailing) ? proxy.safeAreaInsets.trailing : 0
+                    ))
+                    .ignoresSafeArea(.container, edges: barEdges)
+            }
+        } else {
+            content
+        }
     }
 }
 

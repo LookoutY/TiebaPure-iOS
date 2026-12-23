@@ -418,6 +418,7 @@ struct SearchResultsView: View {
                 await reload()
             }
             .background(TiebaPureTheme.ColorToken.readerGroupedBackground)
+            .readerContentUnderVerticalBar()
         }
         .background(TiebaPureTheme.ColorToken.readerGroupedBackground)
     }
@@ -498,7 +499,7 @@ struct SearchResultsView: View {
                 sortMenu
             }
         }
-        .padding(.horizontal, TiebaPureTheme.Spacing.md)
+        .readerCardControlPadding(TiebaPureTheme.Spacing.md)
         .padding(.vertical, SearchResultsControlsLayout.controlVerticalPadding)
         .readerCardSurface()
         .accessibilityElement(children: .contain)

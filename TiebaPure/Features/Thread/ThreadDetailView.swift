@@ -563,7 +563,7 @@ struct ThreadDetailView: View {
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, TiebaPureTheme.Spacing.md)
+                        .readerCardControlPadding(TiebaPureTheme.Spacing.md)
                         .padding(.vertical, TiebaPureTheme.Spacing.sm)
                         .readerCardSurface()
                         .accessibilityIdentifier("thread-main-summary-fallback-notice")
@@ -1276,6 +1276,7 @@ struct ThreadDetailView: View {
                 guard let request = scrollRequest else { return }
                 performInitialScrollRequest(request, proxy: scrollProxy)
             }
+            .readerContentUnderVerticalBar()
         }
     }
 
@@ -2608,7 +2609,7 @@ private struct ReplyControlBar: View {
                 sortControls
             }
         }
-        .padding(.horizontal, cardLayout == .split ? 6 : TiebaPureTheme.Spacing.sm)
+        .readerCardControlPadding(cardLayout == .split ? 6 : TiebaPureTheme.Spacing.sm)
         .frame(maxWidth: .infinity, minHeight: controlHeight, alignment: .leading)
         .readerCardSurface()
         .accessibilityElement(children: .contain)

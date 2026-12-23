@@ -1155,20 +1155,28 @@ private struct TiebaResolvedImageFrameReader: UIViewRepresentable {
 struct AvatarView: View {
     @Environment(\.displayScale) private var displayScale
 
+    enum Style {
+        case person
+        case forum
+    }
+
     let url: URL?
     let title: String?
     let size: CGFloat
+    private let style: Style
 
-    init(url: URL?, title: String? = nil, size: CGFloat = TiebaPureTheme.AvatarSize.medium) {
+    init(url: URL?, title: String? = nil, size: CGFloat = TiebaPureTheme.AvatarSize.medium, style: Style = .person) {
         self.url = url
         self.title = title
         self.size = size
+        self.style = style
     }
 
     var body: some View {
         ZStack {
-            Circle()
-                .fill(TiebaPureTheme.ColorToken.readerTertiarySurface)
+            style == .forum && url == nil
+                ? TiebaPureTheme.ColorToken.primaryAccent.opacity(0.12)
+                : TiebaPureTheme.ColorToken.readerTertiarySurface
 
             if let url {
                 TiebaRemoteImage(
@@ -1186,14 +1194,29 @@ struct AvatarView: View {
             }
         }
         .frame(width: size, height: size)
-        .clipShape(Circle())
+        .clipShape(avatarShape)
         .accessibilityLabel(title.map { "\($0)头像" } ?? "头像")
     }
 
+    private var avatarShape: AnyShape {
+        switch style {
+        case .person: AnyShape(Circle())
+        case .forum: AnyShape(RoundedRectangle(cornerRadius: TiebaPureTheme.Radius.media))
+        }
+    }
+
+    @ViewBuilder
     private var placeholder: some View {
-        Image(systemName: "person.fill")
-            .font(.system(size: max(13, size * 0.42), weight: .medium))
-            .foregroundStyle(.secondary)
-            .accessibilityHidden(true)
+        if style == .forum, let initial = title?.first {
+            Text(String(initial))
+                .font(.system(size: max(13, size * 0.46), weight: .semibold))
+                .foregroundStyle(TiebaPureTheme.ColorToken.primaryAccent)
+                .accessibilityHidden(true)
+        } else {
+            Image(systemName: style == .forum ? "bubble.left" : "person.fill")
+                .font(.system(size: max(13, size * 0.42), weight: .medium))
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+        }
     }
 }

@@ -17,6 +17,7 @@ enum ReaderCardLayout {
 
 extension EnvironmentValues {
     @Entry var readerCardLayout: ReaderCardLayout = .standard
+    @Entry var readerBarSafeArea = EdgeInsets()
 }
 
 /// Keep the gaps outside the cards, including between lazy section headers
@@ -37,6 +38,15 @@ extension View {
 
     func readerCardMargins(vertical: CGFloat = ReaderCardLayout.spacing) -> some View {
         modifier(ReaderCardMargins(vertical: vertical))
+    }
+
+    func readerCardControlPadding(_ inset: CGFloat) -> some View {
+        padding(.horizontal, inset)
+            .modifier(ReaderCardControlClearance(existingInset: inset))
+    }
+
+    func readerCardControlsClearOfBar() -> some View {
+        modifier(ReaderCardControlClearance(existingInset: nil))
     }
 
     /// Keep a fixed action aligned to the scroll cards without putting a bar
@@ -89,6 +99,22 @@ private struct ReaderCardMargins: ViewModifier {
             .padding(.horizontal, layout.margin)
             .padding(.vertical, vertical)
             .readableWidth()
+    }
+}
+
+private struct ReaderCardControlClearance: ViewModifier {
+    @Environment(\.readerCardLayout) private var layout
+    @Environment(\.readerBarSafeArea) private var barSafeArea
+    let existingInset: CGFloat?
+
+    func body(content: Content) -> some View {
+        let paddedEdge = layout.margin + (existingInset ?? layout.contentInset)
+        return content.padding(EdgeInsets(
+            top: 0,
+            leading: max(0, barSafeArea.leading - paddedEdge),
+            bottom: 0,
+            trailing: max(0, barSafeArea.trailing - paddedEdge)
+        ))
     }
 }
 

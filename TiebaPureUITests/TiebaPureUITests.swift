@@ -1161,8 +1161,20 @@ final class TiebaPureUITests: XCTestCase {
         XCTAssertTrue(waitForHittable(reply, expected: true, timeout: 8))
         let main = app.descendants(matching: .any)["thread-main-card"]
         XCTAssertTrue(main.exists)
-        XCTAssertEqual(reply.frame.minX, main.frame.minX, accuracy: 2)
-        XCTAssertEqual(reply.frame.maxX, main.frame.maxX, accuracy: 2)
+        let home = rootTab("首页", in: app)
+        let forums = rootTab("进吧", in: app)
+        if abs(home.frame.midY - forums.frame.midY) > 30 {
+            if home.frame.midX > app.frame.midX {
+                XCTAssertEqual(reply.frame.minX, main.frame.minX, accuracy: 2)
+                XCTAssertLessThanOrEqual(reply.frame.maxX, home.frame.minX)
+            } else {
+                XCTAssertEqual(reply.frame.maxX, main.frame.maxX, accuracy: 2)
+                XCTAssertGreaterThanOrEqual(reply.frame.minX, home.frame.maxX)
+            }
+        } else {
+            XCTAssertEqual(reply.frame.minX, main.frame.minX, accuracy: 2)
+            XCTAssertEqual(reply.frame.maxX, main.frame.maxX, accuracy: 2)
+        }
         XCTAssertGreaterThanOrEqual(reply.frame.height, 44)
         attachScreenshot(named: "polish-reply-dock")
         reply.tap()
@@ -2104,7 +2116,8 @@ final class TiebaPureUITests: XCTestCase {
             ]
         )
 
-        rootTab("进吧", in: app).tap()
+        let forumsTab = rootTab("进吧", in: app)
+        forumsTab.tap()
         let navigationBar = app.navigationBars["进吧"]
         let title = navigationBar.staticTexts["进吧"]
         let forumList = app.descendants(matching: .any)["forum-hub-list"]
@@ -2114,10 +2127,17 @@ final class TiebaPureUITests: XCTestCase {
         XCTAssertTrue(title.waitForExistence(timeout: 5))
         XCTAssertTrue(forumList.waitForExistence(timeout: 5))
         XCTAssertTrue(forumField.waitForExistence(timeout: 5))
-        XCTAssertTrue(
-            firstForumRow.waitForExistence(timeout: 10),
-            "关注贴吧加载完成后才验证下拉刷新"
-        )
+        XCTAssertTrue(firstForumRow.waitForExistence(timeout: 10), "贴吧列表出现后才验证下拉刷新")
+        let hasVerticalBar = abs(rootTab("首页", in: app).frame.midY - forumsTab.frame.midY) > 30
+
+        func assertTitleWhileScrolling() {
+            // The native Duo bar can hide the inline title during deep scrolling.
+            if hasVerticalBar && !title.exists {
+                XCTAssertTrue(navigationBar.exists)
+            } else {
+                assertNavigationTitle(title, staysInside: navigationBar)
+            }
+        }
 
         let initialFrame = title.frame
         assertNavigationTitle(title, staysInside: navigationBar)
@@ -2142,17 +2162,21 @@ final class TiebaPureUITests: XCTestCase {
         XCTAssertTrue(refreshAnimation.waitForNonExistence(timeout: 8))
         assertNavigationTitle(title, staysInside: navigationBar)
 
+        let recentRows = app.buttons.matching(identifier: "forum-hub-forum-row")
+        XCTAssertLessThan(recentRows.element(boundBy: 0).frame.maxY, recentRows.element(boundBy: 1).frame.minY)
+        app.buttons["forum-hub-recent-toggle"].tap()
         for _ in 0..<6 {
             forumList.swipeUp()
-            assertNavigationTitle(title, staysInside: navigationBar)
+            assertTitleWhileScrolling()
         }
         XCTAssertFalse(forumField.isHittable, "测试必须先让进吧列表明确离开顶部")
-        for _ in 0..<12 where forumField.isHittable == false {
+        for _ in 0..<12 where !forumField.isHittable || !title.exists {
             forumList.swipeDown()
-            assertNavigationTitle(title, staysInside: navigationBar)
+            assertTitleWhileScrolling()
         }
         XCTAssertTrue(forumField.isHittable, "滚动验证结束后必须回到进吧页顶部")
-        RunLoop.current.run(until: Date().addingTimeInterval(0.3))
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        assertNavigationTitle(title, staysInside: navigationBar)
 
         XCTAssertEqual(title.frame.midX, initialFrame.midX, accuracy: 1)
         XCTAssertEqual(title.frame.midY, initialFrame.midY, accuracy: 1)
@@ -5773,6 +5797,51 @@ final class TiebaPureUITests: XCTestCase {
         attachScreenshot(named: "cards-thread")
     }
 
+    func testForumHubPreviewsRecentsWithoutHidingFollowedForums() {
+        let app = launchApp(
+            scenario: "layoutPreview", account: "loggedIn",
+            additionalArguments: ["UITEST_SEED_SCROLLABLE_RECENT_FORUMS"]
+        )
+        rootTab("进吧", in: app).tap()
+        let tiles = app.buttons.matching(identifier: "forum-hub-forum-row")
+        func recent(_ number: Int) -> XCUIElement {
+            tiles.matching(NSPredicate(format: "label == %@", "进入合成最近贴吧\(number)吧")).firstMatch
+        }
+
+        let followed = tiles.matching(NSPredicate(format: "label == %@", "进入测试吧")).firstMatch
+        XCTAssertTrue(recent(24).waitForExistence(timeout: 8))
+        XCTAssertTrue(waitForHittable(followed, expected: true, timeout: 8))
+        XCTAssertEqual(recent(24).frame.midY, recent(23).frame.midY, accuracy: 2)
+        XCTAssertGreaterThan(recent(22).frame.minY, recent(24).frame.maxY)
+        XCTAssertFalse(recent(20).exists)
+        XCTAssertTrue(app.buttons["forum-hub-sign-all"].isHittable)
+        attachScreenshot(named: "forum-hub-recents-and-followed")
+
+        let expand = app.buttons["forum-hub-recent-toggle"]
+        expand.tap()
+        XCTAssertTrue(recent(20).waitForExistence(timeout: 5))
+        expand.tap()
+        XCTAssertTrue(recent(20).waitForNonExistence(timeout: 5))
+
+        app.buttons["forum-hub-recent-manage"].tap()
+        let deleteButtons = app.buttons.matching(identifier: "forum-hub-recent-delete")
+        let first = deleteButtons.matching(NSPredicate(format: "label == %@", "删除合成最近贴吧24吧")).firstMatch
+        let second = deleteButtons.matching(NSPredicate(format: "label == %@", "删除合成最近贴吧23吧")).firstMatch
+        XCTAssertTrue(waitForHittable(first, expected: true, timeout: 5))
+        XCTAssertFalse(recent(24).exists)
+        XCTAssertGreaterThan(second.frame.minY, first.frame.maxY)
+        attachScreenshot(named: "forum-hub-manage-recents")
+        first.tap()
+        XCTAssertTrue(first.waitForNonExistence(timeout: 5))
+
+        app.buttons["forum-hub-recent-manage-done"].tap()
+        XCTAssertTrue(recent(23).waitForExistence(timeout: 5))
+        XCTAssertFalse(recent(24).exists)
+        XCTAssertTrue(followed.isHittable)
+        followed.tap()
+        XCTAssertTrue(app.navigationBars["测试吧"].waitForExistence(timeout: 8))
+    }
+
     private func assertAdjacentCards(_ upper: CGRect, _ lower: CGRect, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertEqual(upper.minX, lower.minX, accuracy: 1, file: file, line: line)
         XCTAssertEqual(upper.maxX, lower.maxX, accuracy: 1, file: file, line: line)
@@ -5806,40 +5875,96 @@ final class TiebaPureUITests: XCTestCase {
         attachScreenshot(named: "reader-dark-feed")
     }
 
-    func testReaderVerticalBarLeavesRoomForFeedAndThread() throws {
+    func testReaderVerticalBarFloatsOverFeedAndThreadOnCoverDisplay() throws {
         let app = launchApp(scenario: "imageGesture")
         let row = threadRows(in: app).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 15))
         let home = rootTab("首页", in: app)
         let forums = rootTab("进吧", in: app)
-        guard abs(home.frame.midY - forums.frame.midY) > 30 else {
-            throw XCTSkip("当前设备未显示竖排标签栏。")
+        guard app.frame.width < 600, abs(home.frame.midY - forums.frame.midY) > 30 else {
+            throw XCTSkip("仅适用于显示竖排标签栏的外屏窄窗口。")
         }
         XCTAssertTrue(home.isHittable)
         let railIsOnRight = home.frame.midX > app.frame.midX
-        XCTAssertFalse(row.frame.intersects(home.frame))
-        if railIsOnRight {
-            XCTAssertLessThanOrEqual(row.frame.maxX, home.frame.minX)
-        } else {
-            XCTAssertGreaterThanOrEqual(row.frame.minX, home.frame.maxX)
+        let feedCard = row.frame
+        let homeTab = home.frame
+        let preview = app.buttons.matching(identifier: "thread-open-area").firstMatch
+        let thumbnails = app.buttons.matching(
+            NSPredicate(format: "identifier BEGINSWITH %@", "media-item-image-1001-")
+        ).allElementsBoundByIndex
+        XCTAssertEqual(thumbnails.count, 3)
+        let thumbnailFrames = thumbnails.map(\.frame)
+        let media = thumbnailFrames.reduce(CGRect.null) { $0.union($1) }
+        let feedMenu = app.buttons["thread-forum-menu-1001"]
+        XCTAssertTrue(preview.isHittable)
+        XCTAssertTrue(feedMenu.isHittable)
+        assertReaderContentUsesRailWidth(preview.frame, under: homeTab)
+        assertReaderContentUsesRailWidth(media, under: homeTab)
+        assertReaderControlClearsRail(feedMenu.frame, bar: homeTab, railIsOnRight: railIsOnRight)
+        attachScreenshot(named: "reader-floating-feed")
+
+        let railThumbnail = try XCTUnwrap(
+            thumbnails.min {
+                railIsOnRight ? $0.frame.midX > $1.frame.midX : $0.frame.midX < $1.frame.midX
+            }
+        )
+        if readerRailOverlap(railThumbnail.frame, homeTab) >= 20 {
+            railThumbnail.coordinate(withNormalizedOffset: CGVector(dx: railIsOnRight ? 0.87 : 0.13, dy: 0.8)).tap()
+            XCTAssertTrue(app.descendants(matching: .any)["full-screen-image-pager"].waitForExistence(timeout: 5))
+            dismissFullScreenImageBySingleTap(in: app)
         }
+
         openFirstThread(in: app)
-        let title = app.descendants(matching: .any)["thread-main-title"]
-        XCTAssertTrue(title.waitForExistence(timeout: 10))
+        let main = app.descendants(matching: .any)["thread-main-card"]
+        XCTAssertTrue(main.waitForExistence(timeout: 10))
         let favorite = app.buttons["thread-favorite-button"]
         XCTAssertTrue(favorite.isHittable)
         let image = app.buttons["thread-inline-image"].firstMatch
-        XCTAssertTrue(image.exists)
+        XCTAssertTrue(image.isHittable)
         XCTAssertLessThanOrEqual(image.frame.height, 361)
-        if railIsOnRight {
-            XCTAssertLessThanOrEqual(title.frame.maxX, favorite.frame.minX)
-        } else {
-            XCTAssertGreaterThanOrEqual(title.frame.minX, favorite.frame.maxX)
+        let body = app.descendants(matching: .any)["thread-main-text"].firstMatch
+        let like = app.buttons["thread-main-like-button"]
+        XCTAssertTrue(body.exists)
+        XCTAssertTrue(like.isHittable)
+        assertReaderContentUsesRailWidth(body.frame, under: favorite.frame)
+        assertReaderControlClearsRail(like.frame, bar: favorite.frame, railIsOnRight: railIsOnRight)
+        for (card, control) in [(feedCard, homeTab), (main.frame, favorite.frame)] {
+            let gutter = railIsOnRight ? app.frame.maxX - card.maxX : card.minX - app.frame.minX
+            XCTAssertEqual(gutter, 12, accuracy: 3, "外屏应保留卡片边距，而不是整列工具栏宽度")
+            XCTAssertGreaterThan(readerRailOverlap(card, control), 16)
         }
         XCTAssertTrue(forums.isHittable)
-        attachScreenshot(named: "reader-vertical-bar")
+        attachScreenshot(named: "reader-floating-thread")
         forums.tap()
         XCTAssertTrue(app.textFields["输入吧名"].waitForExistence(timeout: 8))
+    }
+
+    private func readerRailOverlap(_ content: CGRect, _ bar: CGRect) -> CGFloat {
+        min(content.maxX, bar.maxX) - max(content.minX, bar.minX)
+    }
+
+    private func assertReaderContentUsesRailWidth(
+        _ content: CGRect,
+        under bar: CGRect,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        XCTAssertGreaterThanOrEqual(
+            readerRailOverlap(content, bar), 20,
+            "正文和媒体本身应使用竖排工具栏下方至少 20 pt 的宽度",
+            file: file, line: line
+        )
+    }
+
+    private func assertReaderControlClearsRail(
+        _ control: CGRect,
+        bar: CGRect,
+        railIsOnRight: Bool,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        let clearance = railIsOnRight ? bar.minX - control.maxX : control.minX - bar.maxX
+        XCTAssertGreaterThanOrEqual(clearance, 0, "窄操作按钮不应被竖排工具栏盖住", file: file, line: line)
     }
 
     func testReaderKeepsSelectionAtDuoDisplaySizes() throws {

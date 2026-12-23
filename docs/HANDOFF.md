@@ -1,16 +1,19 @@
 # TiebaPure-iOS 开发交接
 
-这份文档面向后续接手的开发者或 agent。当前交付为 **TiebaPure 1.5.2（Build 62）**，最低部署版本为 **iOS 16.4**。
+这份文档面向后续接手的开发者或 agent。当前交付为 **TiebaPure 1.5.5（Build 65）**，最低部署版本为 **iOS 16.4**。
 
-本交付基于上游 [infinityf4p/TiebaPure-iOS](https://github.com/infinityf4p/TiebaPure-iOS) 的 [5a87225（v1.4.15）](https://github.com/infinityf4p/TiebaPure-iOS/commit/5a87225190d6a79b1e3ad3b7d846edd407d416c7)，是按 [GPL-3.0-only](../LICENSE) 分发的衍生版本。用 `git diff 5a87225..HEAD` 可以查看已提交版本相对上游的修改。换机器时应克隆含 1.5.2 提交的衍生仓库；仅克隆上游不会得到下列改动。
+本交付基于上游 [infinityf4p/TiebaPure-iOS](https://github.com/infinityf4p/TiebaPure-iOS) 的 [5a87225（v1.4.15）](https://github.com/infinityf4p/TiebaPure-iOS/commit/5a87225190d6a79b1e3ad3b7d846edd407d416c7)，是按 [GPL-3.0-only](../LICENSE) 分发的衍生版本。用 `git diff 5a87225` 可以查看本工作树相对上游的修改。仅克隆上游不会得到下列改动；仅克隆衍生仓库也不会得到尚未推送的本地修改。
 
 ## 交付与改动
 
-- 原开发目录中的本地交付物为 `build/TiebaPure-1.5.2-62-unsigned.ipa` 和 `build/TiebaPure-1.5.2-preview.png`，不随源码分发。发布时将 IPA 附到衍生仓库中与源码对应的 `v1.5.2` Release，预览图仅留本地。IPA 约 8.8 MiB，安装前需要签名；它不是上游正式发行版。SHA-256：`85d5908215f9b6a467f27a8ff94377f4e5e3498c127f0fbd0e1fcfb1a6a09881`。
-- `build/` 被 Git 忽略，本地保留 1.5.0、1.5.1 和 1.5.2 的安装包与预览。重新克隆不会得到这些产物。此前创建的构建目录和临时模拟器已经清理。
+- 1.5.5 未签名 IPA 可从衍生仓库的 [`v1.5.5` Release](https://github.com/LookoutY/TiebaPure-iOS/releases/tag/v1.5.5) 下载，本地对应 `build/TiebaPure-1.5.5-65-unsigned.ipa`。SHA-256：`d824f7778fed2704eb53ea0db8c6a8dade729988479ef61d1d57950d44503a17`。安装前需要签名；`build/` 不随源码分发。
+- 已发布的 1.5.2 包仍在衍生仓库的 [`v1.5.2` Release](https://github.com/LookoutY/TiebaPure-iOS/releases/tag/v1.5.2)，SHA-256：`85d5908215f9b6a467f27a8ff94377f4e5e3498c127f0fbd0e1fcfb1a6a09881`。
 - **1.5.0 / 60：** 用新版 SDK 适配 Duo 原生竖排导航；放宽双栏左列默认宽度，允许拖动分栏，切换尺寸保留当前帖子。修了 iOS 27 重选首页不刷新的问题；同时拉开深色页面与卡片的颜色层次，收紧排版和媒体预览尺寸。也拆分了吧内排序菜单的 SwiftUI 表达式，解决新编译器的类型检查超时。
 - **1.5.1 / 61：** 首页、进吧、吧内列表、主帖、楼层和楼中楼统一为有外边距的圆角卡片。个人帖子、搜索结果、消息、关注贴吧与离线阅读复用相同组件。进吧在辅助功能大字号下改用单列，吧名可以换行。
 - **1.5.2 / 62：** 统一发帖入口、底部回复框、楼层回复按钮、编辑器和图片／表情／草稿工具。编辑区按键盘和工具区的可用空间调整；Duo 外屏继续使用系统右侧工具栏。收藏、历史、本地保存、关注与粉丝、搜索历史也改为卡片样式；设置和资料表单统一底色与间距，保留原生开关、选中态、滑动删除和批量管理。发帖、回复、草稿、收藏及登录的业务规则未改。
+- **1.5.3 / 63：** Duo 外屏的首页、吧内、搜索结果和帖子卡片延伸到系统竖排工具栏下方，正文和控件避开工具栏。Duo 外屏、iPhone 17e 和 iPad mini 的 10 项 UI 测试通过；未验证真机开合。
+- **1.5.4 / 64：** 正文、摘要和媒体使用卡片新增的宽度，可滚到系统工具栏下方；只有点赞、菜单、回帖和筛选等操作行保留工具栏避让。
+- **1.5.5 / 65：** 重排「进吧」页的打开贴吧、最近浏览和关注贴吧。吧标统一为圆角方形，缺图时显示吧名首字；最近浏览默认预览 4 条，展开可看全部，管理界面为单列。打开贴吧、删除记录和签到沿用原有行为。
 
 ## 从哪里开始改
 
@@ -25,7 +28,7 @@
 
 - [ReaderSplitLayout.swift](../TiebaPure/Core/UI/ReaderSplitLayout.swift) 使用原生 `NavigationSplitView`：按当前窗口尺寸和 size class 决定版式，不按型号硬编码。`ReaderSplitColumnWidthPolicy` 为系统分隔线提供 `min / ideal / max`；旁边的小拖柄只是视觉标识，不接管拖动。系统可能恢复旧栏宽，改宽度时要测「竖屏拖动 → 横屏」以及窄栏是否仍能进吧。
 - [HomeView.swift](../TiebaPure/Features/Home/HomeView.swift) 的 `HomeSplitDetailBridgePolicy` 和 [ForumHubView.swift](../TiebaPure/Features/ForumHub/ForumHubView.swift) 的 `ForumHubSplitDetailBridgePolicy` 负责在两种版式间迁移当前帖子路由。改跳转时一起测左栏点帖／搜索命中、右栏替换详情、缩窄后返回，以及普通手机的独立导航栈。
-- `readerUsesVerticalBar` 读取 iOS 27.1+ 的 `toolbarVerticalEdge`，用编译和运行时可用性检查回退到旧系统。系统负责 Duo 的竖排栏；不要再叠一套自绘右栏。`ThreadDetailView.searchInOverflow` 会在窄的横排栏把「搜索本吧」移到「更多」，给当前贴吧入口留空间。[RootView.swift](../TiebaPure/App/RootView.swift) 的 `TabSelectionObserver` 同时承接旧 `UIViewController` 和现代 `UITab` 回调；在详情里点首页只返回列表，已在首页时再点才刷新。
+- `readerVerticalBarEdges` 读取 iOS 27.1+ 的 `toolbarVerticalEdge`，用编译和运行时可用性检查回退到旧系统。系统仍负责 Duo 的竖排栏；`readerContentUnderVerticalBar()` 只让紧凑窗口的阅读滚动区延伸到这条边。标题、正文和媒体用常规卡片内边距。仅给操作行加 `readerCardControlsClearOfBar()` 或 `readerCardControlPadding(_:)`，不要给整张卡片设置工具栏避让。不改底部回复框、输入界面和双栏，打开「降低透明度」时也保留原布局。`ThreadDetailView.searchInOverflow` 会在窄的横排栏把「搜索本吧」移到「更多」，给当前贴吧入口留空间。[RootView.swift](../TiebaPure/App/RootView.swift) 的 `TabSelectionObserver` 同时承接旧 `UIViewController` 和现代 `UITab` 回调；在详情里点首页只返回列表，已在首页时再点才刷新。
 
 ### 发帖、回帖和编辑器
 
@@ -80,7 +83,8 @@ tbxc "-DVTSimulatorSetLocation=$run/devices" \
 - Debug 才有 `UITEST_USE_FIXTURES`，[AppEnvironment.swift](../TiebaPure/App/AppEnvironment.swift) 切换到本地 [FixtureTiebaAPI](../TiebaPure/Core/Network/FixtureTiebaAPI.swift)。手动运行可给 app 传 `UITEST_USE_FIXTURES`，用 `SIMCTL_CHILD_TIEBAPURE_FIXTURE_SCENARIO=layoutPreview` 和 `SIMCTL_CHILD_TIEBAPURE_FIXTURE_ACCOUNT=loggedIn` 随 `tbsim launch --terminate-running-process "$phone" dev.infinityf4p.tiebapure ...` 启动。用 `tbsim ui "$phone" appearance dark` / `light` 切换外观。
 - `layoutPreview` 适合短正文、回复和布局截图；`imageGesture` 有可加载的合成媒体；`subpostReference` 适合楼层和楼中楼。`UITEST_RESET_CONTENT_SUBMISSION` 在 fixture 下预先开启回帖并清理该测试账号草稿；只测实际开关默认值时用 `UITEST_RESET_CONTENT_SUBMISSION_RISK`，它不会清掉已有草稿。不要依赖前一个用例留下的开关、草稿或模拟器数据。
 - 测编辑流程：`testEnablingPostingAndRepliesUsesReaderCards`、`testLoggedInUserCanAcknowledgeComposeRiskSaveDraftAndPublishThread`、`testLoggedInUserCanReplyToFloorAndReturnsToUpdatedSubpostList`、`testComposerPromptsForUnsavedChangesFromCancelAndSwipeDismissal`。
-- 测阅读布局：`testForumAndThreadCardsFollowHomeLayout`、`testDarkFeedSeparatesCardsAndBoundsMedia`、`testReaderVerticalBarLeavesRoomForFeedAndThread`、`testReaderDividerResizesWithoutLosingSelection`、`testReaderKeepsSelectionAtDuoDisplaySizes`。
+- 测阅读布局：`testForumAndThreadCardsFollowHomeLayout`、`testDarkFeedSeparatesCardsAndBoundsMedia`、`testReaderVerticalBarFloatsOverFeedAndThreadOnCoverDisplay`、`testReaderDividerResizesWithoutLosingSelection`、`testReaderKeepsSelectionAtDuoDisplaySizes`。
+- 测进吧页：`testForumHubPreviewsRecentsWithoutHidingFollowedForums` 覆盖最近浏览的预览、展开、管理以及打开关注的贴吧；`testForumHubTitleStaysInsideNavigationBarWhileScrolling` 覆盖大字号、下拉刷新和返回列表顶部。
 - 测管理列表：`testBrowsingHistorySearchAndBatchDeleteManageVisibleRecords`、`testThreadFavoritesFilterBatchDeleteKeepsHiddenFavorites`；测媒体可选 `testTappingThreadImageStillOpensPreview`。测试发送的是合成内容，不需要真实账号。
 - 对照视觉时用 `attachScreenshot(named:)` 留下通过的界面；测试结束后用 `xcrun xcresulttool export attachments --path "$run/editor.xcresult" --output-path "$run/shots" --filter '*.png'` 导出。`editor.xcresult` 替换为本次测试的实际结果路径。
 
