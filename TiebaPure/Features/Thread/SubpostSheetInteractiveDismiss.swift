@@ -172,7 +172,7 @@ struct SubpostSheetInteractiveDismissSurface<Content: View>: View {
                     width: containerSize.width,
                     height: containerSize.height
                 )
-                .background(Color(uiColor: .systemBackground))
+                .background(TiebaPureTheme.ColorToken.readerGroupedBackground)
                 .clipShape(
                     UnevenRoundedRectangle(
                         topLeadingRadius: 24,
@@ -237,8 +237,8 @@ struct SubpostSheetInteractiveDismissSurface<Content: View>: View {
         }
         // The transparent system sheet stops its proposed content height above
         // the bottom container safe area. Extend the complete moving surface,
-        // rather than a stationary background, so the safe-area strip stays
-        // white at rest and still moves away with the interactive dismissal.
+        // rather than a stationary background, so the safe-area strip shares
+        // the reader canvas and moves away with the interactive dismissal.
         .ignoresSafeArea(.container, edges: .bottom)
         .background(Color.clear)
         .background {

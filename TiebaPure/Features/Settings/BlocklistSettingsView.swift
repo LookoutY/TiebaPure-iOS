@@ -40,6 +40,7 @@ struct BlocklistSettingsView: View {
                 add: { store.addForum(named: $0) }
             )
         }
+        .readerSettingsSurface()
         .navigationTitle("屏蔽设置")
         .navigationBarTitleDisplayMode(.inline)
         .confirmationDialog(

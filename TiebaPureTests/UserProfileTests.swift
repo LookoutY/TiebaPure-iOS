@@ -177,11 +177,6 @@ final class UserProfileTests: XCTestCase {
         XCTAssertEqual(UserProfileCountText.string(-1), "0")
     }
 
-    func testProfileThreadsUseFlatContentSections() {
-        XCTAssertEqual(ForumThreadRow.Presentation.userProfile.cardRadius, 0)
-        XCTAssertFalse(ForumThreadRow.Presentation.userProfile.showsDivider)
-    }
-
     func testProfileMetadataOmitsEmptyGroupsWithoutReservedLayoutSpace() {
         let profile = UserProfile(
             user: UserSummary(id: 99, name: "other", displayName: "其他用户", portrait: "portrait"),

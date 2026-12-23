@@ -38,7 +38,7 @@ struct ContentBlocksView: View {
     var onPlainTextTap: (() -> Void)?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: TiebaPureTheme.Spacing.sm) {
+        VStack(alignment: .leading, spacing: TiebaPureTheme.Spacing.xs) {
             ForEach(InlineContentGroup.groups(from: blocks)) { group in
                 switch group.kind {
                 case let .inline(inlineBlocks):
@@ -202,10 +202,7 @@ private struct NativeInlineContentText: View {
         let content = composedText(font: font)
             .font(Font(font))
             .foregroundStyle(Color(uiColor: style.foregroundColor))
-            .lineSpacing(ReaderTypographyPolicy.lineSpacing(
-                readerLineSpacing,
-                context: style == .subpost ? .subpost : .body
-            ))
+            .lineSpacing(style.lineSpacing(readerLineSpacing, lineLimit: lineLimit))
             .lineLimit(maximumNumberOfLines == 0 ? nil : maximumNumberOfLines)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityLabel(accessibilityText)
@@ -325,10 +322,7 @@ private struct PlainInlineContentText: View {
         let content = Text(verbatim: text)
             .font(Font(style.font(readerFontSize: readerFontSize, readerFontFamily: readerFontFamily)))
             .foregroundStyle(Color(uiColor: style.foregroundColor))
-            .lineSpacing(ReaderTypographyPolicy.lineSpacing(
-                readerLineSpacing,
-                context: style == .subpost ? .subpost : .body
-            ))
+            .lineSpacing(style.lineSpacing(readerLineSpacing, lineLimit: lineLimit))
             .lineLimit(maximumNumberOfLines == 0 ? nil : maximumNumberOfLines)
             .fixedSize(horizontal: false, vertical: true)
 
@@ -484,17 +478,9 @@ enum KeywordHighlighter {
 struct KeywordHighlightedText: View {
     let text: String
     var keyword: String?
-    var font: Font
-    var lineLimit: Int
     var defaultColor: Color = .primary
 
     var body: some View {
-        composedText
-            .font(font)
-            .lineLimit(lineLimit)
-    }
-
-    private var composedText: Text {
         KeywordHighlighter.segments(in: text, keyword: keyword).reduce(Text("")) { partial, segment in
             partial + Text(segment.text)
                 .foregroundColor(segment.isHighlighted ? .red : defaultColor)
@@ -1005,7 +991,7 @@ struct InlineContentText: UIViewRepresentable {
                 )
             case .title:
                 return ReaderTypographyPolicy.font(
-                    textStyle: .title2,
+                    textStyle: .title3,
                     weight: .semibold,
                     fontSize: readerFontSize,
                     fontFamily: readerFontFamily
@@ -1029,6 +1015,18 @@ struct InlineContentText: UIViewRepresentable {
                     fontFamily: readerFontFamily
                 )
             }
+        }
+
+        func lineSpacing(_ preference: ReaderLineSpacing, lineLimit: Int) -> CGFloat {
+            let context: ReaderTextContext
+            if self == .subpost {
+                context = .subpost
+            } else if self == .preview || lineLimit > 0 {
+                context = .summary
+            } else {
+                context = .body
+            }
+            return ReaderTypographyPolicy.lineSpacing(preference, context: context)
         }
 
         var foregroundColor: UIColor {
@@ -1358,10 +1356,7 @@ struct InlineContentText: UIViewRepresentable {
         let result = NSMutableAttributedString()
         let font = style.font(readerFontSize: readerFontSize, readerFontFamily: readerFontFamily)
         let paragraph = NSMutableParagraphStyle()
-        paragraph.lineSpacing = ReaderTypographyPolicy.lineSpacing(
-            readerLineSpacing,
-            context: style == .subpost ? .subpost : .body
-        )
+        paragraph.lineSpacing = style.lineSpacing(readerLineSpacing, lineLimit: lineLimit)
         paragraph.lineBreakMode = ThreadContentDisplayPolicy.paragraphLineBreakMode
 
         let baseAttributes: [NSAttributedString.Key: Any] = [
@@ -1748,7 +1743,7 @@ private struct MediaBlocksView: View {
     let blocks: [ContentBlock]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: TiebaPureTheme.Spacing.sm) {
+        VStack(alignment: .leading, spacing: TiebaPureTheme.Spacing.xs) {
             ForEach(Array(blocks.enumerated()), id: \.offset) { offset, block in
                 switch block {
                 case let .image(image):

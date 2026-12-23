@@ -7,6 +7,7 @@ import UniformTypeIdentifiers
 struct ContentComposerView: View {
     let target: ContentSubmissionTarget
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let onCancel: () -> Void
     private let onSaveDraft: (ContentSubmissionRequest) async throws -> Void
     private let onSend: (ContentSubmissionRequest) async throws -> ContentSubmissionReceipt
@@ -28,7 +29,7 @@ struct ContentComposerView: View {
     @StateObject private var dismissalGate = ContentComposerDismissalGate()
 
     @FocusState private var focusedField: ContentComposerField?
-    @ScaledMetric(relativeTo: .body) private var editorMinimumHeight = 180
+    @ScaledMetric(relativeTo: .body) private var editorMinimumHeight = 148
 
     init(
         target: ContentSubmissionTarget,
@@ -60,55 +61,38 @@ struct ContentComposerView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
-                    Text(target.prompt)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-
-                    if target.kind == .newThread {
-                        titleSection
-                    }
-
-                    bodySection
-
-                    if attachments.isEmpty == false || photoLoadProgress != nil {
-                        attachmentSection
-                    }
-
-                    statusSection
-                }
-                .frame(maxWidth: 720, alignment: .leading)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 20)
-            }
-            .scrollDismissesKeyboard(.interactively)
-            .accessibilityIdentifier("content-composer-scroll-view")
-            .background(Color(uiColor: .systemGroupedBackground))
+            editorScroll
+            .background(TiebaPureTheme.ColorToken.readerGroupedBackground)
             .navigationTitle(target.kind.navigationTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { navigationToolbar }
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                VStack(spacing: 0) {
+                VStack(spacing: ReaderCardLayout.spacing) {
+                    if let draftStatusMessage {
+                        ContentComposerStatusView(
+                            message: draftStatusMessage,
+                            systemImage: "doc.badge.checkmark",
+                            tint: .secondary
+                        )
+                    }
                     if showsEmoticons {
-                        Divider()
-                        emoticonSection
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 8)
+                        ReaderCard { emoticonSection }
                             .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
                     actionBar
                 }
-                .background(.bar)
+                .readerDock()
             }
             .compatibleOnChange(of: focusedField) { _, field in
                 guard field != nil, showsEmoticons else { return }
-                withAnimation(.easeInOut(duration: 0.2)) {
+                withAnimation(trayAnimation) {
                     showsEmoticons = false
                 }
             }
         }
+        // A modal editor gets the sheet's available width, independent of
+        // the size of the originating reader column.
+        .environment(\.readerCardLayout, .standard)
         .confirmationDialog(
             "保存未发送的更改？",
             isPresented: $showsUnsavedChangesConfirmation,
@@ -140,12 +124,69 @@ struct ContentComposerView: View {
         }
     }
 
+    private var trayAnimation: Animation? {
+        reduceMotion ? nil : .easeInOut(duration: 0.2)
+    }
+
+    private var editorScroll: some View {
+        GeometryReader { viewport in
+            // Use the room left by the keyboard and tool tray; keep enough
+            // space to edit while letting the surrounding scroll view move.
+            let fraction: CGFloat = target.kind == .newThread ? 0.45 : 0.59
+            let bodyHeight = min(
+                max(editorMinimumHeight, viewport.size.height * fraction),
+                300
+            )
+            ScrollView {
+                ReaderCardStack {
+                    statusSection
+                    editorCard(bodyHeight: bodyHeight)
+                    if attachments.isEmpty == false || photoLoadProgress != nil {
+                        ReaderCard { attachmentSection }
+                    }
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .accessibilityIdentifier("content-composer-scroll-view")
+        }
+    }
+
+    private func editorCard(bodyHeight: CGFloat) -> some View {
+        ReaderCard {
+            VStack(alignment: .leading, spacing: TiebaPureTheme.Spacing.sm) {
+                HStack(alignment: .top, spacing: TiebaPureTheme.Spacing.xs) {
+                    Image(systemName: target.kind == .newThread ? "square.and.pencil" : "arrowshape.turn.up.left")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(TiebaPureTheme.ColorToken.primaryAccent)
+                        .frame(width: 32, height: 32)
+                        .background(TiebaPureTheme.ColorToken.primaryAccent.opacity(0.12), in: Circle())
+                        .accessibilityHidden(true)
+
+                    Text(target.prompt)
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(.primary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
+                }
+
+                if target.kind == .newThread {
+                    titleSection
+                }
+                bodySection(minimumHeight: bodyHeight)
+            }
+            .padding(.top, TiebaPureTheme.Spacing.xxs)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("content-composer-editor-card")
+    }
+
     private var titleSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: TiebaPureTheme.Spacing.xxs) {
             HStack(alignment: .firstTextBaseline) {
                 Text("标题")
-                    .font(.headline)
-                Spacer(minLength: 12)
+                    .font(.subheadline.weight(.semibold))
+                Spacer(minLength: TiebaPureTheme.Spacing.xs)
                 characterCounter(
                     title.count,
                     limit: ContentSubmissionPolicy.maximumTitleCharacters
@@ -159,25 +200,20 @@ struct ContentComposerView: View {
                 .focused($focusedField, equals: .title)
                 .submitLabel(.next)
                 .onSubmit { focusedField = .body }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 11)
+                .padding(.horizontal, TiebaPureTheme.Spacing.sm)
+                .padding(.vertical, TiebaPureTheme.Spacing.xs)
                 .frame(minHeight: 44)
-                .background(Color(uiColor: .secondarySystemGroupedBackground))
-                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .stroke(Color(uiColor: .separator), lineWidth: 0.5)
-                }
+                .readerFieldSurface(isFocused: focusedField == .title)
                 .accessibilityLabel("帖子标题")
         }
     }
 
-    private var bodySection: some View {
-        VStack(alignment: .leading, spacing: 8) {
+    private func bodySection(minimumHeight: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: TiebaPureTheme.Spacing.xxs) {
             HStack(alignment: .firstTextBaseline) {
                 Text("正文")
-                    .font(.headline)
-                Spacer(minLength: 12)
+                    .font(.subheadline.weight(.semibold))
+                Spacer(minLength: TiebaPureTheme.Spacing.xs)
                 characterCounter(
                     bodyText.count,
                     limit: ContentSubmissionPolicy.maximumBodyCharacters
@@ -187,36 +223,32 @@ struct ContentComposerView: View {
             ZStack(alignment: .topLeading) {
                 if bodyText.isEmpty {
                     Text(target.kind == .newThread ? "请输入帖子正文" : "请输入回复内容")
-                        .foregroundStyle(.tertiary)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 17)
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 13)
+                        .padding(.vertical, 14)
                         .allowsHitTesting(false)
+                        .accessibilityHidden(true)
                 }
 
                 TextEditor(text: $bodyText)
                     .font(.body)
                     .focused($focusedField, equals: .body)
                     .scrollContentBackground(.hidden)
-                    .padding(.horizontal, 8)
+                    .padding(.horizontal, TiebaPureTheme.Spacing.xs)
                     .padding(.vertical, 6)
-                    .frame(minHeight: max(editorMinimumHeight, 132))
+                    .frame(minHeight: minimumHeight)
                     .accessibilityLabel("正文内容")
             }
-            .background(Color(uiColor: .secondarySystemGroupedBackground))
-            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .stroke(Color(uiColor: .separator), lineWidth: 0.5)
-            }
+            .readerFieldSurface(isFocused: focusedField == .body)
         }
     }
 
     private var attachmentSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: TiebaPureTheme.Spacing.xs) {
             HStack(alignment: .firstTextBaseline) {
                 Text("图片")
-                    .font(.headline)
-                Spacer(minLength: 12)
+                    .font(.subheadline.weight(.semibold))
+                Spacer(minLength: TiebaPureTheme.Spacing.xs)
                 Text("\(attachments.count)/\(ContentSubmissionPolicy.maximumImages)")
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(.secondary)
@@ -238,8 +270,7 @@ struct ContentComposerView: View {
                                 .foregroundStyle(.secondary)
                         }
                         .frame(width: 88, height: 88)
-                        .background(Color(uiColor: .secondarySystemGroupedBackground))
-                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .readerFieldSurface()
                         .accessibilityElement(children: .combine)
                         .accessibilityLabel("正在处理图片")
                         .accessibilityValue("已完成 \(progress.completed) 张，共 \(progress.total) 张")
@@ -252,10 +283,10 @@ struct ContentComposerView: View {
     }
 
     private var emoticonSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: TiebaPureTheme.Spacing.xxs) {
             HStack {
                 Text("表情")
-                    .font(.headline)
+                    .font(.subheadline.weight(.semibold))
                 Spacer()
                 Button {
                     showsEmoticons = false
@@ -287,54 +318,39 @@ struct ContentComposerView: View {
             .scrollIndicators(.hidden)
             .frame(height: 98)
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("content-composer-emoticon-card")
     }
 
     @ViewBuilder
     private var statusSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if let attachmentErrorMessage {
-                ContentComposerStatusView(
-                    message: attachmentErrorMessage,
-                    systemImage: "photo.badge.exclamationmark",
-                    tint: .red
-                )
-            }
-
-            if let draftStatusMessage {
-                ContentComposerStatusView(
-                    message: draftStatusMessage,
-                    systemImage: "doc.badge.checkmark",
-                    tint: .secondary
-                )
-            }
-
-            switch submissionState {
-            case .idle, .submitting:
-                EmptyView()
-            case .sent:
-                ContentComposerStatusView(
-                    message: "发送成功",
-                    systemImage: "checkmark.circle.fill",
-                    tint: .green
-                )
-            case let .failed(message):
-                ContentComposerStatusView(
-                    message: message,
-                    systemImage: "exclamationmark.triangle.fill",
-                    tint: .red
-                )
+        if let attachmentErrorMessage {
+            ContentComposerStatusView(
+                message: attachmentErrorMessage,
+                systemImage: "photo.badge.exclamationmark",
+                tint: .red
+            )
+        }
+        switch submissionState {
+        case .idle, .submitting:
+            EmptyView()
+        case .sent:
+            ContentComposerStatusView(message: "发送成功", systemImage: "checkmark.circle.fill", tint: .green)
+        case let .failed(message):
+            ContentComposerStatusView(message: message, systemImage: "exclamationmark.triangle.fill", tint: .red)
                 .accessibilityIdentifier("content-composer-submission-error")
-            }
         }
     }
 
     @ToolbarContentBuilder
     private var navigationToolbar: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
-            Button("取消", action: requestClose)
-                .disabled(isBusy)
-                .frame(minWidth: 44, minHeight: 44)
-                .accessibilityHint(isBusy ? "发送或保存完成后可取消" : "关闭编辑器")
+            Button(action: requestClose) {
+                Label("取消", systemImage: "xmark")
+            }
+            .disabled(isBusy)
+            .accessibilityHint(isBusy ? "发送或保存完成后可取消" : "关闭编辑器")
+            .accessibilityIdentifier("content-composer-cancel")
         }
 
         ToolbarItem(placement: .confirmationAction) {
@@ -342,46 +358,40 @@ struct ContentComposerView: View {
                 if submissionState == .submitting {
                     ProgressView()
                         .controlSize(.small)
-                        .frame(minWidth: 44, minHeight: 44)
                         .accessibilityLabel("正在发送")
                 } else {
-                    Text("发送")
+                    Label("发送", systemImage: "paperplane.fill")
                         .fontWeight(.semibold)
-                        .frame(minWidth: 44, minHeight: 44)
                 }
             }
             .disabled(canSubmit == false)
             .accessibilityHint(canSubmit ? "发送当前内容" : sendDisabledReason)
+            .accessibilityIdentifier("content-composer-send")
         }
     }
 
     private var actionBar: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 4) {
+            HStack(spacing: TiebaPureTheme.Spacing.xxs) {
                 mediaButton
                 emoticonButton
-                Spacer(minLength: 8)
+                Spacer(minLength: TiebaPureTheme.Spacing.xxs)
                 draftButton
             }
 
-            VStack(spacing: 4) {
-                HStack(spacing: 4) {
+            VStack(alignment: .leading, spacing: TiebaPureTheme.Spacing.xxs) {
+                HStack(spacing: TiebaPureTheme.Spacing.xxs) {
                     mediaButton
                     emoticonButton
-                    Spacer(minLength: 8)
                 }
-                HStack {
-                    Spacer(minLength: 0)
-                    draftButton
-                }
+                draftButton
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6)
-        .background(.bar)
-        .overlay(alignment: .top) {
-            Divider()
-        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(TiebaPureTheme.Spacing.xxs)
+        .readerCardSurface()
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("content-composer-action-card")
     }
 
     @ViewBuilder
@@ -400,24 +410,22 @@ struct ContentComposerView: View {
                 preferredItemEncoding: .current
             ) {
                 Label("图片", systemImage: "photo.on.rectangle.angled")
-                    .frame(minHeight: 44)
-                    .padding(.horizontal, 8)
-                    .contentShape(Rectangle())
+                    .modifier(ComposerToolAppearance())
             }
+            .buttonStyle(.plain)
             .disabled(isBusy || photoLoadProgress != nil)
             .accessibilityHint("还可添加 \(remaining) 张")
         } else {
             Label("图片", systemImage: "photo.on.rectangle.angled")
+                .modifier(ComposerToolAppearance())
                 .foregroundStyle(.tertiary)
-                .frame(minHeight: 44)
-                .padding(.horizontal, 8)
                 .accessibilityLabel("图片数量已达上限")
         }
     }
 
     private var emoticonButton: some View {
         Button {
-            withAnimation(.easeInOut(duration: 0.2)) {
+            withAnimation(trayAnimation) {
                 if showsEmoticons {
                     showsEmoticons = false
                 } else {
@@ -427,9 +435,7 @@ struct ContentComposerView: View {
             }
         } label: {
             Label("表情", systemImage: "face.smiling")
-                .frame(minHeight: 44)
-                .padding(.horizontal, 8)
-                .contentShape(Rectangle())
+                .modifier(ComposerToolAppearance(isActive: showsEmoticons))
         }
         .buttonStyle(.plain)
         .disabled(isBusy || photoLoadProgress != nil)
@@ -445,12 +451,30 @@ struct ContentComposerView: View {
                     .accessibilityLabel("正在保存草稿")
             } else {
                 Label("保存草稿", systemImage: "doc.badge.plus")
-                    .frame(minHeight: 44)
-                    .padding(.horizontal, 8)
+                    .modifier(ComposerToolAppearance())
             }
         }
         .buttonStyle(.plain)
         .disabled(isBusy || photoLoadProgress != nil)
+    }
+
+    private struct ComposerToolAppearance: ViewModifier {
+        var isActive = false
+
+        func body(content: Content) -> some View {
+            content
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(isActive ? TiebaPureTheme.ColorToken.primaryAccent : Color.primary)
+                .padding(.horizontal, TiebaPureTheme.Spacing.xs)
+                .frame(minWidth: 44, minHeight: 44)
+                .background {
+                    if isActive {
+                        RoundedRectangle(cornerRadius: TiebaPureTheme.Radius.media, style: .continuous)
+                            .fill(TiebaPureTheme.ColorToken.primaryAccent.opacity(0.12))
+                    }
+                }
+                .contentShape(Rectangle())
+        }
     }
 
     private var currentRequest: ContentSubmissionRequest {
@@ -1086,8 +1110,7 @@ private struct ContentComposerEmoticonButton: View {
                 }
             }
             .frame(width: 44, height: 44)
-            .background(Color(uiColor: .secondarySystemGroupedBackground))
-            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .readerFieldSurface()
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -1147,10 +1170,12 @@ private struct ContentComposerStatusView: View {
     let tint: Color
 
     var body: some View {
-        Label(message, systemImage: systemImage)
-            .font(.footnote)
-            .foregroundStyle(tint)
-            .fixedSize(horizontal: false, vertical: true)
-            .accessibilityElement(children: .combine)
+        ReaderCard {
+            Label(message, systemImage: systemImage)
+                .font(.footnote)
+                .foregroundStyle(tint)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .combine)
     }
 }

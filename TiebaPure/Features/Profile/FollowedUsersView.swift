@@ -93,6 +93,7 @@ struct UserRelationshipsView: View {
                             UserRelationshipRow(user: relationshipUser)
                         }
                         .buttonStyle(.plain)
+                        .readerListCard()
                         .accessibilityIdentifier(rowIdentifier(relationshipUser))
                         .onAppear {
                             guard let index = users.firstIndex(of: relationshipUser),
@@ -140,15 +141,17 @@ struct UserRelationshipsView: View {
                     }
                 }
                 .listStyle(.plain)
+                .scrollContentBackground(.hidden)
                 .shortPullRefresh(
                     isEnabled: didLoad && isLoading == false,
-                    surface: .plain,
+                    surface: .grouped,
                     accessibilityIdentifier: "user-relationships-refresh-animation"
                 ) {
                     await reload()
                 }
             }
         }
+        .background(TiebaPureTheme.ColorToken.readerGroupedBackground)
         .navigationTitle(navigationTitle)
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(isPresented: selectedUserIsActive) {
@@ -414,9 +417,8 @@ private struct UserRelationshipRow: View {
 
             VStack(alignment: .leading, spacing: TiebaPureTheme.Spacing.xxs) {
                 Text(user.displayNameResolved)
-                    .font(.body.weight(.semibold))
+                    .readerListTitle()
                     .foregroundStyle(.primary)
-                    .lineLimit(2)
 
                 if secondaryName.isEmpty == false {
                     Text(secondaryName)
@@ -427,9 +429,12 @@ private struct UserRelationshipRow: View {
             }
 
             Spacer(minLength: TiebaPureTheme.Spacing.sm)
+            Image(systemName: "chevron.right")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.tertiary)
+                .accessibilityHidden(true)
         }
-        .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
-        .padding(.vertical, TiebaPureTheme.Spacing.xxs)
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityLabel(accessibilityText)

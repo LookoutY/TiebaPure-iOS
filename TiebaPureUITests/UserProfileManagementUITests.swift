@@ -34,7 +34,13 @@ final class UserProfileManagementUITests: XCTestCase {
                 .waitForExistence(timeout: 8)
         )
         app.buttons["user-profile-edit-done"].tap()
-        XCTAssertTrue(app.staticTexts["模拟登录用户新"].waitForExistence(timeout: 5))
+        let updatedName = app.descendants(matching: .any)["user-profile-name"]
+        XCTAssertTrue(updatedName.waitForExistence(timeout: 5))
+        let nameMatches = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "value == %@", "模拟登录用户新"),
+            object: updatedName
+        )
+        XCTAssertEqual(XCTWaiter.wait(for: [nameMatches], timeout: 5), .completed)
     }
 
     func testOwnThreadDeleteConfirmsOnceThenReturnsAndRemovesFixtureRow() {

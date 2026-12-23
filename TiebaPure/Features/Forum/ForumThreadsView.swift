@@ -5,6 +5,7 @@ struct ForumThreadsView: View {
     @EnvironmentObject private var contentSubmissionSettingsStore: ContentSubmissionSettingsStore
     @Environment(\.readerSplitOpenThread) private var readerSplitOpenThread
     @Environment(\.isReaderSplitListColumn) private var isReaderSplitListColumn
+    @Environment(\.readerUsesVerticalBar) private var readerUsesVerticalBar
     @Environment(\.dismiss) private var dismiss
     let account: Account?
     let forum: Forum
@@ -176,38 +177,38 @@ struct ForumThreadsView: View {
                         ProgressView()
                             .controlSize(.small)
                     } else if account != nil, forumMembership == nil {
-                        Image(systemName: "arrow.clockwise")
+                        Label(forumFollowAccessibilityLabel, systemImage: "arrow.clockwise")
                     } else {
-                        Image(systemName: forumMembership?.isFollowed == true ? "star.fill" : "star")
+                        Label(
+                            forumFollowAccessibilityLabel,
+                            systemImage: forumMembership?.isFollowed == true ? "star.fill" : "star"
+                        )
                     }
                 }
-                .minTouchTarget()
                 .disabled(isUpdatingForumFollow || membershipTask != nil)
                 .accessibilityLabel(forumFollowAccessibilityLabel)
                 .accessibilityHint(account == nil ? "登录后可以关注贴吧" : "切换当前贴吧的关注状态")
                 .accessibilityIdentifier("forum-follow-button")
 
-                if contentSubmissionSettingsStore.newThreadsEnabled {
-                    Button {
-                        openNewThreadComposer()
-                    } label: {
-                        Image(systemName: "square.and.pencil")
+                if contentSubmissionSettingsStore.newThreadsEnabled && readerUsesVerticalBar {
+                    newThreadButton {
+                        Label("发布新帖", systemImage: "square.and.pencil")
                     }
-                    .minTouchTarget()
-                    .accessibilityLabel("发布新帖")
-                    .accessibilityHint(newThreadAccessibilityHint)
-                    .accessibilityIdentifier("forum-new-thread-button")
-                    .disabled(account != nil && resolvedPostingForum == nil)
                 }
 
                 Button {
                     launchSearch(.toolbarButton)
                 } label: {
-                    Image(systemName: "magnifyingglass")
+                    Label("搜索本吧", systemImage: "magnifyingglass")
                 }
-                .accessibilityLabel("搜索本吧")
 
                 Menu {
+                    if contentSubmissionSettingsStore.newThreadsEnabled && !readerUsesVerticalBar {
+                        newThreadButton {
+                            Label("发布新帖", systemImage: "square.and.pencil")
+                        }
+                    }
+
                     Button {
                         Task { await reload() }
                     } label: {
@@ -221,10 +222,8 @@ struct ForumThreadsView: View {
                         Label("屏蔽\(forum.displayName)", systemImage: "eye.slash")
                     }
                 } label: {
-                    Image(systemName: "ellipsis")
+                    Label("更多", systemImage: "ellipsis")
                 }
-                .minTouchTarget()
-                .accessibilityLabel("更多")
                 .accessibilityHint("刷新或屏蔽当前贴吧")
                 .accessibilityIdentifier("forum-more-menu")
             }
@@ -290,23 +289,7 @@ struct ForumThreadsView: View {
         HStack(spacing: TiebaPureTheme.Spacing.xs) {
             Menu {
                 ForEach(ForumThreadCategory.latestSortOptions) { category in
-                    Button {
-                        sortPreferenceStore.select(category, for: forum)
-                        latestSortCategory = category
-                        selectedCategory = category
-                    } label: {
-                        if latestSortCategory == category {
-                            Label(category.sortOptionTitle, systemImage: "checkmark")
-                        } else {
-                            Text(category.sortOptionTitle)
-                        }
-                    }
-                    .accessibilityLabel(category.sortOptionTitle)
-                    .accessibilityHint(category.accessibilityHint)
-                    .accessibilityAddTraits(
-                        latestSortCategory == category ? .isSelected : []
-                    )
-                    .accessibilityIdentifier(category.accessibilityIdentifier)
+                    sortOptionButton(for: category)
                 }
             } label: {
                 categoryTabLabel(
@@ -337,12 +320,57 @@ struct ForumThreadsView: View {
             .accessibilityIdentifier(ForumThreadCategory.featured.accessibilityIdentifier)
 
             Spacer(minLength: 0)
+            if contentSubmissionSettingsStore.newThreadsEnabled && !readerUsesVerticalBar {
+                newThreadButton {
+                    ViewThatFits(in: .horizontal) {
+                        Label("发帖", systemImage: "square.and.pencil")
+                            .fixedSize(horizontal: true, vertical: false)
+                        Image(systemName: "square.and.pencil")
+                    }
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(TiebaPureTheme.ColorToken.primaryAccent)
+                    .padding(.horizontal, TiebaPureTheme.Spacing.xs)
+                    .padding(.vertical, TiebaPureTheme.Spacing.xxs)
+                    .background(TiebaPureTheme.ColorToken.primaryAccent.opacity(0.12), in: Capsule())
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
         }
         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-        .padding(.horizontal, TiebaPureTheme.Spacing.md)
+        .padding(.horizontal, TiebaPureTheme.Spacing.xs)
+        .readerCardSurface()
         .accessibilityElement(children: .contain)
         .accessibilityLabel("帖子分类")
         .accessibilityIdentifier("forum-category-picker")
+    }
+
+    private func newThreadButton<Label: View>(@ViewBuilder label: () -> Label) -> some View {
+        Button(action: openNewThreadComposer, label: label)
+            .accessibilityLabel("发布新帖")
+            .accessibilityHint(newThreadAccessibilityHint)
+            .accessibilityIdentifier("forum-new-thread-button")
+            .disabled(account != nil && resolvedPostingForum == nil)
+    }
+
+    private func sortOptionButton(for category: ForumThreadCategory) -> some View {
+        let isSelected = latestSortCategory == category
+        return Button {
+            sortPreferenceStore.select(category, for: forum)
+            latestSortCategory = category
+            selectedCategory = category
+        } label: {
+            if isSelected {
+                Label(category.sortOptionTitle, systemImage: "checkmark")
+            } else {
+                Text(category.sortOptionTitle)
+            }
+        }
+        .accessibilityLabel(category.sortOptionTitle)
+        .accessibilityHint(category.accessibilityHint)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityIdentifier(category.accessibilityIdentifier)
     }
 
     private func categoryTabLabel(
@@ -385,11 +413,8 @@ struct ForumThreadsView: View {
                 showsPinnedThreads: showsPinnedThreads
             )
             ScrollView {
-                VStack(spacing: 0) {
+                ReaderCardStack {
                     categoryPicker
-
-                    Divider()
-
                     forumThreadsContent(presentation: presentation)
                 }
                 .frame(maxWidth: .infinity)
@@ -418,10 +443,12 @@ struct ForumThreadsView: View {
     ) -> some View {
         if isLoading && didLoad == false {
             ReaderStateView.loading("正在加载帖子")
+                .readerCardSurface()
         } else if let errorMessage, threads.isEmpty {
             ReaderStateView.error(message: errorMessage) {
                 Task { await reload() }
             }
+            .readerCardSurface()
         } else if threads.isEmpty {
             ReaderStateView.empty(
                 title: "暂无帖子",
@@ -429,8 +456,9 @@ struct ForumThreadsView: View {
                 actionTitle: hasMore && didLoad ? "继续加载" : nil,
                 action: hasMore && didLoad ? { Task { await loadMore() } } : nil
             )
+            .readerCardSurface()
         } else {
-            LazyVStack(spacing: 0) {
+            Group {
                 if presentation.pinnedThreads.isEmpty == false {
                     Button {
                         withAnimation(.easeInOut(duration: 0.18)) {
@@ -453,6 +481,7 @@ struct ForumThreadsView: View {
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                         .padding(.horizontal, TiebaPureTheme.Spacing.md)
                         .contentShape(Rectangle())
+                        .readerCardSurface()
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(
@@ -461,14 +490,12 @@ struct ForumThreadsView: View {
                             : "展开\(presentation.pinnedThreads.count)条置顶内容"
                     )
                     .accessibilityIdentifier("forum-pinned-threads-toggle")
-
-                    Divider()
                 }
 
                 ForEach(Array(presentation.visibleThreads.enumerated()), id: \.element.id) { index, thread in
                     ForumThreadRow(
                         thread: thread,
-                        showsForumInfo: false,
+                        presentation: .forum,
                         forumCategory: selectedCategory,
                         onOpenThread: {
                             openThread(
@@ -528,7 +555,6 @@ struct ForumThreadsView: View {
                     .frame(height: 32)
                     .accessibilityHidden(true)
             }
-            .readableWidth()
         }
     }
 
@@ -1045,58 +1071,16 @@ enum ForumSearchLaunchPolicy {
 
 struct ForumThreadRow: View {
     @Environment(\.isReaderSplitListColumn) private var isReaderSplitListColumn
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     enum Presentation {
-        case list
         case homeFeed
+        case forum
         case userProfile
-
-        var showsDivider: Bool {
-            switch self {
-            case .list:
-                return true
-            case .homeFeed, .userProfile:
-                return false
-            }
-        }
-
-        var cardRadius: CGFloat {
-            switch self {
-            case .list, .userProfile:
-                return 0
-            case .homeFeed:
-                return TiebaPureTheme.Radius.card
-            }
-        }
-
-        func mediaLimit(totalCount: Int) -> Int? {
-            switch self {
-            case .list, .homeFeed, .userProfile:
-                return ForumFeedMediaLayoutPolicy.visibleItemCount(totalCount: totalCount)
-            }
-        }
-
-        var usesCompactFeedLayout: Bool {
-            switch self {
-            case .list, .homeFeed, .userProfile:
-                return true
-            }
-        }
-
-        func mediaMaxHeight(itemCount: Int) -> CGFloat? {
-            switch self {
-            case .list:
-                return nil
-            case .homeFeed, .userProfile:
-                return itemCount == 1 ? 180 : 118
-            }
-        }
-
     }
 
     let thread: ThreadSummary
-    var showsForumInfo = true
-    var presentation: Presentation = .list
+    let presentation: Presentation
     var forumCategory: ForumThreadCategory?
     var highlightKeyword: String?
     var onOpenThread: (() -> Void)?
@@ -1112,11 +1096,18 @@ struct ForumThreadRow: View {
     var likesAccessibilityIdentifier: String?
 
     var body: some View {
-        ReaderCard(showsDivider: presentation.showsDivider, cornerRadius: presentation.cardRadius) {
-            VStack(alignment: .leading, spacing: TiebaPureTheme.Spacing.sm) {
-                HStack(alignment: .top, spacing: TiebaPureTheme.Spacing.xs) {
+        ReaderCard(
+            contentBottomPadding: onOpenComments == nil && onToggleLike == nil
+                ? TiebaPureTheme.Spacing.sm : TiebaPureTheme.Spacing.xxs
+        ) {
+            VStack(alignment: .leading, spacing: TiebaPureTheme.Spacing.xs) {
+                HStack(spacing: TiebaPureTheme.Spacing.xxs) {
                     threadHeader
                         .frame(maxWidth: .infinity, alignment: .leading)
+
+                    if !dynamicTypeSize.isAccessibilitySize {
+                        threadBadges
+                    }
 
                     if let onBlockForum {
                         Menu {
@@ -1135,7 +1126,9 @@ struct ForumThreadRow: View {
                             }
                         } label: {
                             Image(systemName: "ellipsis")
-                                .frame(width: 44, height: 44)
+                                .font(.system(size: TiebaPureTheme.IconSize.inline, weight: .medium))
+                                .foregroundStyle(.secondary)
+                                .frame(width: 44, height: 44, alignment: .trailing)
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
@@ -1145,26 +1138,21 @@ struct ForumThreadRow: View {
                     }
                 }
 
+                if dynamicTypeSize.isAccessibilitySize && !badgeItems.isEmpty {
+                    HStack(spacing: TiebaPureTheme.Spacing.xxs) { threadBadges }
+                }
+
                 if hasThreadBodyPreview {
                     threadBodyPreview
                 }
 
-                if badgeItems.isEmpty == false {
-                    HStack(spacing: TiebaPureTheme.Spacing.xs) {
-                        ForEach(badgeItems, id: \.title) { item in
-                            CapsuleLabel(item.title, systemImage: item.systemImage)
-                        }
-                    }
-                }
-
                 let allMedia = mediaItems
-                let previewMedia = mediaPreviewItems(from: allMedia)
-                if previewMedia.isEmpty == false {
+                if allMedia.isEmpty == false {
+                    let count = ForumFeedMediaLayoutPolicy.visibleItemCount(totalCount: allMedia.count)
                     MediaGridView(
-                        items: previewMedia,
-                        maxItemHeight: presentation.mediaMaxHeight(itemCount: previewMedia.count),
+                        items: Array(allMedia.prefix(count)),
                         totalItemCount: allMedia.count,
-                        usesCompactFeedLayout: presentation.usesCompactFeedLayout,
+                        usesCompactFeedLayout: true,
                         isInteractive: onOpenMedia != nil || onOpenThread != nil,
                         destinationAccessibilityLabel: onOpenMedia == nil ? "打开帖子" : nil,
                         destinationAccessibilityHint: onOpenMedia == nil ? "进入帖子详情" : nil,
@@ -1182,6 +1170,7 @@ struct ForumThreadRow: View {
                 InteractionStatsView(
                     comments: thread.replyCount,
                     likes: thread.likeCount,
+                    font: .footnote,
                     isLiked: thread.isLiked,
                     isLikeUpdating: isLikeUpdating,
                     onCommentsTap: onOpenComments,
@@ -1189,34 +1178,30 @@ struct ForumThreadRow: View {
                     commentsAccessibilityIdentifier: commentsAccessibilityIdentifier,
                     likesAccessibilityIdentifier: likesAccessibilityIdentifier
                 )
-                    .padding(.top, TiebaPureTheme.Spacing.xxs)
             }
         }
     }
 
     @ViewBuilder
     private var threadHeader: some View {
-        switch presentation {
-        case .userProfile:
+        if presentation == .userProfile {
             UserProfileThreadHeader(
                 thread: thread,
                 onOpenForum: onOpenForum
             )
-        case .list, .homeFeed:
-            if showsForumInfo, let forum = thread.forumRoute {
-                ForumInfoHeader(
-                    thread: thread,
-                    forum: forum,
-                    onOpenForum: onOpenForum,
-                    onOpenUser: onOpenUser
-                )
-            } else {
-                AuthorHeader(
-                    thread: thread,
-                    category: forumCategory,
-                    onOpenUser: onOpenUser
-                )
-            }
+        } else if presentation == .homeFeed, let forum = thread.forumRoute {
+            ForumInfoHeader(
+                thread: thread,
+                forum: forum,
+                onOpenForum: onOpenForum,
+                onOpenUser: onOpenUser
+            )
+        } else {
+            AuthorHeader(
+                thread: thread,
+                category: forumCategory,
+                onOpenUser: onOpenUser
+            )
         }
     }
 
@@ -1227,18 +1212,14 @@ struct ForumThreadRow: View {
     @ViewBuilder
     private var threadBodyPreview: some View {
         threadBodyButton {
-            VStack(alignment: .leading, spacing: TiebaPureTheme.Spacing.sm) {
+            VStack(alignment: .leading, spacing: TiebaPureTheme.Spacing.xxs) {
                 if thread.title.isEmpty == false {
-                    KeywordHighlightedText(
-                        text: thread.title,
-                        keyword: highlightKeyword,
-                        font: .body.weight(.semibold),
-                        lineLimit: primaryTextLineLimit
-                    )
+                    KeywordHighlightedText(text: thread.title, keyword: highlightKeyword)
+                        .readerListTitle(lineLimit: primaryTextLineLimit)
                 } else if inlinePreviewBlocks.isEmpty == false {
                     InlineContentText(
                         blocks: inlinePreviewBlocks,
-                        style: .body,
+                        style: .reply,
                         lineLimit: primaryTextLineLimit,
                         highlightKeyword: highlightKeyword,
                         allowsLinkInteraction: false
@@ -1248,7 +1229,7 @@ struct ForumThreadRow: View {
                 if thread.title.isEmpty == false, inlinePreviewBlocks.isEmpty == false {
                     InlineContentText(
                         blocks: inlinePreviewBlocks,
-                        style: previewTextStyle,
+                        style: .preview,
                         lineLimit: ThreadContentDisplayPolicy.summaryLineLimit,
                         highlightKeyword: highlightKeyword,
                         allowsLinkInteraction: false
@@ -1287,6 +1268,12 @@ struct ForumThreadRow: View {
             }
         } else {
             content()
+        }
+    }
+
+    private var threadBadges: some View {
+        ForEach(badgeItems, id: \.title) { item in
+            CapsuleLabel(item.title, systemImage: item.systemImage)
         }
     }
 
@@ -1340,26 +1327,10 @@ struct ForumThreadRow: View {
         return result
     }
 
-    private var previewTextStyle: InlineContentText.Style {
-        switch presentation {
-        case .userProfile:
-            return .body
-        case .list, .homeFeed:
-            return .preview
-        }
-    }
-
     private var primaryTextLineLimit: Int {
         ForumThreadRowTextPolicy.primaryLineLimit(
             isReaderSplitListColumn: isReaderSplitListColumn
         )
-    }
-
-    private func mediaPreviewItems(from mediaItems: [ReaderMediaItem]) -> [ReaderMediaItem] {
-        guard let limit = presentation.mediaLimit(totalCount: mediaItems.count) else {
-            return mediaItems
-        }
-        return Array(mediaItems.prefix(limit))
     }
 
     private var canBlockForum: Bool {
@@ -1386,7 +1357,7 @@ private struct UserProfileThreadHeader: View {
             AvatarView(
                 url: thread.author.portraitURL,
                 title: thread.author.displayNameResolved,
-                size: TiebaPureTheme.AvatarSize.medium
+                size: TiebaPureTheme.AvatarSize.small
             )
 
             VStack(alignment: .leading, spacing: TiebaPureTheme.Spacing.xxs) {
@@ -1497,7 +1468,7 @@ private struct ForumInfoHeader: View {
     let onOpenUser: ((UserSummary) -> Void)?
 
     var body: some View {
-        HStack(alignment: .center, spacing: TiebaPureTheme.Spacing.sm) {
+        HStack(spacing: onOpenForum == nil ? TiebaPureTheme.Spacing.sm : 0) {
             forumAvatar
 
             VStack(alignment: .leading, spacing: TiebaPureTheme.Spacing.xxs) {
@@ -1510,6 +1481,7 @@ private struct ForumInfoHeader: View {
                         Text("·")
                             .accessibilityHidden(true)
                         Text(dateText)
+                            .lineLimit(1)
                     }
                 }
                 .font(.caption)
@@ -1529,10 +1501,10 @@ private struct ForumInfoHeader: View {
                     title: forum.displayName,
                     size: TiebaPureTheme.AvatarSize.small
                 )
+                .frame(width: 44, height: 44, alignment: .leading)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .frame(width: 44, height: 44)
-            .contentShape(Rectangle())
             .accessibilityLabel("进入\(forum.displayName)")
         } else {
             AvatarView(

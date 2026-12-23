@@ -82,9 +82,6 @@ struct SearchResultsView: View {
     var body: some View {
         VStack(spacing: 0) {
             searchBar
-                .readableWidth()
-
-            Divider()
 
             if submittedKeyword.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 searchHistory
@@ -203,17 +200,13 @@ struct SearchResultsView: View {
         .onTapGesture {
             isSearchFieldFocused = true
         }
-        .background(
-            RoundedRectangle(cornerRadius: TiebaPureTheme.Radius.card, style: .continuous)
-                .fill(TiebaPureTheme.ColorToken.readerSecondarySurface)
-        )
-        .padding(.horizontal, TiebaPureTheme.Spacing.md)
-        .padding(.vertical, SearchResultsControlsLayout.searchFieldVerticalPadding)
+        .readerCardSurface()
+        .readerCardMargins(vertical: SearchResultsControlsLayout.searchFieldVerticalPadding)
     }
 
     private var searchHistory: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) {
+            ReaderCardStack {
                 HStack(spacing: TiebaPureTheme.Spacing.sm) {
                     Label("搜索历史", systemImage: "clock.arrow.circlepath")
                         .font(.headline)
@@ -232,13 +225,16 @@ struct SearchResultsView: View {
                         .accessibilityIdentifier("search-history-clear-all")
                     }
                 }
-                .padding(.bottom, TiebaPureTheme.Spacing.xs)
+                .padding(.horizontal, TiebaPureTheme.Spacing.sm)
+                .frame(minHeight: 44)
+                .readerCardSurface()
 
                 if historyStore.items.isEmpty {
                     Text("暂无搜索历史")
                         .font(.body)
                         .foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, minHeight: 88, alignment: .center)
+                        .frame(maxWidth: .infinity, minHeight: 64, alignment: .center)
+                        .readerCardSurface()
                         .accessibilityIdentifier("search-history-empty")
                 } else {
                     ForEach(Array(historyStore.items.enumerated()), id: \.element) { index, keyword in
@@ -269,22 +265,18 @@ struct SearchResultsView: View {
                             } label: {
                                 Image(systemName: "trash")
                                     .foregroundStyle(.secondary)
+                                    .minTouchTarget()
+                                    .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
-                            .frame(width: 44, height: 44)
-                            .contentShape(Rectangle())
                             .accessibilityLabel("删除搜索历史：\(keyword)")
                         }
-
-                        if index < historyStore.items.count - 1 {
-                            Divider()
-                        }
+                        .padding(.leading, TiebaPureTheme.Spacing.sm)
+                        .padding(.trailing, TiebaPureTheme.Spacing.xxs)
+                        .readerCardSurface()
                     }
                 }
             }
-            .padding(.horizontal, TiebaPureTheme.Spacing.md)
-            .padding(.vertical, TiebaPureTheme.Spacing.sm)
-            .readableWidth()
         }
         .background(TiebaPureTheme.ColorToken.readerGroupedBackground)
     }
@@ -310,7 +302,7 @@ struct SearchResultsView: View {
                                 action: hasMore && didLoad ? { Task { await loadMore() } } : nil
                             )
                         } else {
-                            LazyVStack(spacing: TiebaPureTheme.Spacing.sm) {
+                            ReaderCardStack {
                                 ForEach(Array(results.enumerated()), id: \.element.id) { index, result in
                                     let thread = result.threadSummary
                                     ForumThreadRow(
@@ -404,9 +396,6 @@ struct SearchResultsView: View {
                                     .frame(height: 48)
                                     .accessibilityHidden(true)
                             }
-                            .padding(.horizontal, TiebaPureTheme.Spacing.sm)
-                            .padding(.top, SearchResultsControlsLayout.resultsTopPadding)
-                            .padding(.bottom, TiebaPureTheme.Spacing.sm)
                         }
                     }
                     .frame(
@@ -511,9 +500,10 @@ struct SearchResultsView: View {
         }
         .padding(.horizontal, TiebaPureTheme.Spacing.md)
         .padding(.vertical, SearchResultsControlsLayout.controlVerticalPadding)
-        .background(TiebaPureTheme.ColorToken.readerGroupedBackground)
+        .readerCardSurface()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("search-result-controls")
+        .readerCardMargins(vertical: 0)
     }
 
     private var filterPicker: some View {
@@ -709,7 +699,6 @@ enum SearchResultsControlsLayout {
     static let searchFieldVerticalPadding: CGFloat = TiebaPureTheme.Spacing.xxs
     static let controlVerticalPadding: CGFloat = 0
     static let controlHeight: CGFloat = 40
-    static let resultsTopPadding: CGFloat = TiebaPureTheme.Spacing.xxs
 
     static var compactHeight: CGFloat {
         controlHeight + controlVerticalPadding * 2

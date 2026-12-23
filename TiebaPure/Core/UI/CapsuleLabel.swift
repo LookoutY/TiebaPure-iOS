@@ -28,7 +28,7 @@ struct CapsuleLabel: View {
         .padding(.vertical, TiebaPureTheme.Spacing.xxs)
         .background(
             RoundedRectangle(cornerRadius: TiebaPureTheme.Radius.chip, style: .continuous)
-                .fill(isSelected ? TiebaPureTheme.ColorToken.primaryAccent : TiebaPureTheme.ColorToken.readerSecondarySurface)
+                .fill(TiebaPureTheme.ColorToken.primaryAccent.opacity(isSelected ? 1 : 0.10))
         )
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }

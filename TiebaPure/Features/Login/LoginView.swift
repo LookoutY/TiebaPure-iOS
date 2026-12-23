@@ -24,8 +24,8 @@ struct LoginView: View {
             if isValidating {
                 ProgressView()
                     .controlSize(.large)
-                    .padding(20)
-                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: TiebaPureTheme.Radius.card))
+                    .padding(TiebaPureTheme.Spacing.md)
+                    .readerCardSurface()
                     .accessibilityLabel("正在验证登录")
             }
         }

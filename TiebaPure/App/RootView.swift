@@ -474,6 +474,17 @@ struct TabSelectionObserver: UIViewControllerRepresentable {
             previousDelegate = nil
         }
 
+        // Modern tab bars (including the vertical bar on Duo) can send a
+        // UITab instead of asking about the tab's view controller.
+        @available(iOS 18.0, *)
+        func tabBarController(_ tabBarController: UITabBarController, shouldSelectTab tab: UITab) -> Bool {
+            if tabBarController.selectedTab === tab, tabBarController.tabs.first === tab {
+                onReselectHome()
+                return false
+            }
+            return previousDelegate?.tabBarController?(tabBarController, shouldSelectTab: tab) ?? true
+        }
+
         func tabBarController(
             _ tabBarController: UITabBarController,
             shouldSelect viewController: UIViewController

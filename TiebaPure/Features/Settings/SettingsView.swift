@@ -64,7 +64,13 @@ struct SettingsView: View {
                 }
                 .accessibilityHint("关闭后仍会显示点赞数量，但不能点赞或取消点赞")
                 .accessibilityIdentifier("settings-likes-enabled-toggle")
+            } header: {
+                Label("发帖与互动", systemImage: "bubble.left.and.bubble.right")
+            } footer: {
+                Text("发帖和回帖使用非官方实验接口。开启并使用后，可能触发贴吧风控，造成内容被隐藏或删除、账号功能受限；极端情况下账号可能被冻结。请确认能够承担风险后再使用。关闭点赞后仍会显示点赞数量。")
+            }
 
+            Section("阅读与管理") {
                 NavigationLink {
                     ReadingSettingsView()
                 } label: {
@@ -88,10 +94,6 @@ struct SettingsView: View {
                 }
                 .accessibilityHint("管理本机保存的关键词、用户和吧屏蔽")
                 .accessibilityIdentifier("settings-blocklist-entry")
-            } header: {
-                Text("内容")
-            } footer: {
-                Text("发帖和回帖使用非官方实验接口。开启并使用后，可能触发贴吧风控，造成内容被隐藏或删除、账号功能受限；极端情况下账号可能被冻结。请确认能够承担风险后再使用。关闭点赞后仍会显示点赞数量；设置和屏蔽规则仅保存在本机。")
             }
 
             if let account {
@@ -170,7 +172,9 @@ struct SettingsView: View {
                 }
             }
         }
+        .readerSettingsSurface()
         .navigationTitle("设置")
+        .navigationBarTitleDisplayMode(.inline)
         .confirmationDialog(
             "退出登录？",
             isPresented: $confirmsLogout,

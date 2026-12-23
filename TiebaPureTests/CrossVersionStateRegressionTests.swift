@@ -648,10 +648,13 @@ final class CrossVersionStateRegressionTests: XCTestCase,
         XCTAssertNil(ReaderFontFamily(rawValue: "imported:Bad\nFont"))
     }
 
-    func testReaderLineSpacingPreservesExistingDefaultsAndMapsPreferences() {
+    func testReaderLineSpacingKeepsSummariesCompactAndHonorsReadingPreferences() {
+        for preference in ReaderLineSpacing.allCases {
+            XCTAssertEqual(ReaderTypographyPolicy.lineSpacing(preference, context: .summary), 2)
+        }
         XCTAssertEqual(
             ReaderTypographyPolicy.lineSpacing(.standard, context: .body),
-            4,
+            3,
             accuracy: 0.001
         )
         XCTAssertEqual(
@@ -661,7 +664,7 @@ final class CrossVersionStateRegressionTests: XCTestCase,
         )
         XCTAssertEqual(
             ReaderTypographyPolicy.lineSpacing(.compact, context: .body),
-            3,
+            2,
             accuracy: 0.001
         )
         XCTAssertEqual(

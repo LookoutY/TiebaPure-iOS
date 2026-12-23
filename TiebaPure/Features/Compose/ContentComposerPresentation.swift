@@ -161,17 +161,25 @@ struct ContentComposerPresentation: View {
     private func draftStateNavigation<Content: View>(
         @ViewBuilder content: () -> Content
     ) -> some View {
-        NavigationStack {
-            content()
-                .background(Color(uiColor: .systemGroupedBackground))
-                .navigationTitle("发布内容")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("取消", action: close)
-                            .frame(minWidth: 44, minHeight: 44)
-                    }
+        let stateContent = content()
+        return NavigationStack {
+            ScrollView {
+                ReaderCardStack {
+                    stateContent.readerCardSurface()
                 }
+                .frame(maxWidth: .infinity)
+            }
+            .background(TiebaPureTheme.ColorToken.readerGroupedBackground)
+            .navigationTitle("发布内容")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(action: close) {
+                        Label("取消", systemImage: "xmark")
+                    }
+                    .accessibilityIdentifier("content-composer-cancel")
+                }
+            }
         }
     }
 
@@ -320,35 +328,38 @@ struct ContentComposerPresentation: View {
 }
 
 struct ContentReplyEntryBar: View {
+    @Environment(\.readerCardLayout) private var layout
     let title: String
     let accessibilityIdentifier: String
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: TiebaPureTheme.Spacing.sm) {
+            HStack(spacing: TiebaPureTheme.Spacing.xs) {
                 Image(systemName: "square.and.pencil")
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(TiebaPureTheme.ColorToken.primaryAccent)
+                    .frame(width: 32, height: 32)
+                    .background(TiebaPureTheme.ColorToken.primaryAccent.opacity(0.12), in: Circle())
                     .accessibilityHidden(true)
                 Text(title)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                Spacer(minLength: 0)
+                    .font(.callout.weight(.medium))
+                    .foregroundStyle(.primary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+                    .accessibilityHidden(true)
             }
-            .padding(.horizontal, TiebaPureTheme.Spacing.md)
-            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            .background(Color(uiColor: .secondarySystemBackground))
-            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .padding(.horizontal, layout.contentInset)
+            .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
             .contentShape(Rectangle())
+            .readerCardSurface()
         }
         .buttonStyle(.plain)
-        .padding(.horizontal, TiebaPureTheme.Spacing.md)
-        .padding(.vertical, TiebaPureTheme.Spacing.xs)
-        .background(.bar)
-        .overlay(alignment: .top) { Divider() }
         .accessibilityLabel(title)
         .accessibilityHint("打开回复编辑器")
         .accessibilityIdentifier(accessibilityIdentifier)
+        .readerDock()
     }
 }

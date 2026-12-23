@@ -1,10 +1,20 @@
 # TiebaPure-iOS
 
-[![iOS CI](https://github.com/infinityf4p/TiebaPure-iOS/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/infinityf4p/TiebaPure-iOS/actions/workflows/ci.yml?query=branch%3Amain)
+[![上游 iOS CI](https://github.com/infinityf4p/TiebaPure-iOS/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/infinityf4p/TiebaPure-iOS/actions/workflows/ci.yml?query=branch%3Amain)
 [![License](https://img.shields.io/badge/license-GPL--3.0--only-blue)](LICENSE)
-[![Release](https://img.shields.io/github/v/release/infinityf4p/TiebaPure-iOS)](https://github.com/infinityf4p/TiebaPure-iOS/releases/latest)
+[![上游发行版](https://img.shields.io/github/v/release/infinityf4p/TiebaPure-iOS)](https://github.com/infinityf4p/TiebaPure-iOS/releases/latest)
 
 基于 SwiftUI 的第三方百度贴吧客户端，支持 iOS 16.4 及更高版本。
+
+## 来源与修改
+
+本仓库是 [infinityf4p/TiebaPure-iOS](https://github.com/infinityf4p/TiebaPure-iOS) 的衍生版本，基于上游 [v1.4.15（`5a87225`）](https://github.com/infinityf4p/TiebaPure-iOS/commit/5a87225190d6a79b1e3ad3b7d846edd407d416c7)。当前源码版本为 **1.5.2（Build 62）**，不是上游正式发行版。保留上游及第三方许可，本衍生版本继续采用 [GPL-3.0-only](LICENSE)。
+
+相对上游的三轮修改（2026-12-23 整理）：
+
+- **1.5.0 / 60：** 适配 iPhone Duo 系统竖排工具栏与可拖动双栏，切换尺寸时保留当前帖子；修复 iOS 27 首页重选刷新，改进深色层次、排版和媒体预览。
+- **1.5.1 / 61：** 首页、吧列表、主帖与回复统一为圆角卡片，搜索、消息、个人帖子和离线阅读复用相同组件；进吧列表在辅助功能大字号下改用单列。
+- **1.5.2 / 62：** 统一发帖和回复入口、编辑器及附件工具的外观，按键盘和工具区调整编辑空间；收藏、历史、关注、粉丝和设置沿用卡片或表单样式。本轮不改变发帖、回复、草稿、收藏或登录的业务规则。
 
 ## 截图
 
@@ -40,17 +50,18 @@
 
 - 关键词 / 用户 / 贴吧屏蔽
 - 浏览历史支持搜索、筛选和批量管理，上限 500 条；阅读位置自动恢复，上限 500 条
-- iPad 双栏布局，外观可跟随系统或手动选择浅色 / 深色，支持「减弱动态效果」
+- iPhone Duo 和 iPad 宽屏双栏阅读，拖动中间的分隔线可调整栏宽（iOS / iPadOS 26 及以上）；收起到窄屏时保留正在阅读的帖子
+- 外观可跟随系统或手动选择浅色 / 深色，支持「减弱动态效果」
 - 深链接 `tiebapure://thread/...`、`tiebapure://forum/...`，以及 Safari 分享菜单中的「用 TiebaPure 打开」
 
 
 ## 下载
 
-[Releases](https://github.com/infinityf4p/TiebaPure-iOS/releases/latest) 提供已发布版本的 **未签名** IPA，安装前需要使用自己的证书重新签名。
+本仓库提供 1.5.2 源码，不附带 IPA。[上游 Releases](https://github.com/infinityf4p/TiebaPure-iOS/releases/latest) 提供上游版本的 **未签名** IPA，并不包含本衍生版本；安装前需要使用自己的证书签名。
 
 ## 构建
 
-已验证的开发环境为 Xcode 26.6、iOS 16.4 与 iOS 26.5 模拟器和 XcodeGen 2.45.x；App 最低支持 iOS 16.4。
+App 最低支持 iOS 16.4，使用 XcodeGen 2.45.x 生成工程。要启用 iPhone Duo 的系统竖排工具栏，请使用 iOS 27.1 或更新版本的 SDK 构建。本版使用 Xcode 27.3 和 iOS 27.2 模拟器验证。
 
 ```bash
 xcodegen generate --spec project.yml
@@ -58,8 +69,12 @@ xcodegen generate --spec project.yml
 
 ```bash
 xcodebuild -project TiebaPure.xcodeproj -scheme TiebaPure \
-  -destination 'platform=iOS Simulator,name=iPhone 17,OS=26.5' build
+  -destination 'generic/platform=iOS Simulator' build
 ```
+
+## 开发交接
+
+继续维护这个衍生版本，请先读[开发交接文档](docs/HANDOFF.md)：包含版本改动、代码入口、离线复现和打包流程，以及尚未验证的设备场景。
 
 ## 开源许可
 

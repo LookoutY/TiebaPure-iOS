@@ -261,7 +261,7 @@ struct UserProfileView: View {
                     }
                     .padding(.horizontal, TiebaPureTheme.Spacing.md)
                     .padding(.vertical, TiebaPureTheme.Spacing.sm)
-                    .background(Color(uiColor: .systemBackground))
+                    .background(TiebaPureTheme.ColorToken.readerSecondarySurface)
                     .accessibilityIdentifier("user-profile-edit-result-pending-inline")
                 }
 
@@ -271,7 +271,7 @@ struct UserProfileView: View {
                     }
                     .padding(.horizontal, TiebaPureTheme.Spacing.md)
                     .padding(.vertical, TiebaPureTheme.Spacing.sm)
-                    .background(Color(uiColor: .systemBackground))
+                    .background(TiebaPureTheme.ColorToken.readerSecondarySurface)
                     .accessibilityIdentifier("user-profile-inline-error")
                 }
 
@@ -318,13 +318,13 @@ struct UserProfileView: View {
         } else if isLoadingThreads, threads.isEmpty {
             ReaderStateView.loading("正在加载帖子")
                 .frame(minHeight: 220)
-                .background(Color(uiColor: .systemBackground))
+                .background(TiebaPureTheme.ColorToken.readerSecondarySurface)
         } else if let threadsError, threads.isEmpty {
             ReaderStateView.error(message: threadsError) {
                 Task { await reloadThreads() }
             }
             .frame(minHeight: 220)
-            .background(Color(uiColor: .systemBackground))
+            .background(TiebaPureTheme.ColorToken.readerSecondarySurface)
         } else if threads.isEmpty {
             ReaderStateView.empty(
                 title: "暂未发布帖子",
@@ -333,9 +333,9 @@ struct UserProfileView: View {
                 action: hasMoreThreads ? { Task { await loadMoreThreads() } } : nil
             )
                 .frame(minHeight: 220)
-                .background(Color(uiColor: .systemBackground))
+                .background(TiebaPureTheme.ColorToken.readerSecondarySurface)
         } else {
-            LazyVStack(spacing: TiebaPureTheme.Spacing.xs) {
+            ReaderCardStack {
                 ForEach(Array(threads.enumerated()), id: \.element.id) { index, thread in
                     ForumThreadRow(
                         thread: thread,
@@ -375,6 +375,8 @@ struct UserProfileView: View {
                         },
                         threadOpenAccessibilityIdentifier: "user-profile-thread-row-\(thread.id)"
                     )
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("user-profile-thread-card-\(thread.id)")
                     .onAppear {
                         guard PaginationPrefetchPolicy.shouldLoadMore(
                             currentIndex: index,
@@ -409,8 +411,6 @@ struct UserProfileView: View {
                     .accessibilityIdentifier("user-profile-threads-load-more")
                 }
             }
-            .padding(.horizontal, TiebaPureTheme.Spacing.sm)
-            .padding(.vertical, TiebaPureTheme.Spacing.sm)
         }
     }
 
@@ -458,15 +458,15 @@ struct UserProfileView: View {
         } else if profile.followedForums.isEmpty {
             ReaderStateView.empty(title: "暂未关注贴吧", message: "这里还没有可公开查看的关注吧。")
                 .frame(minHeight: 220)
-                .background(Color(uiColor: .systemBackground))
+                .background(TiebaPureTheme.ColorToken.readerSecondarySurface)
                 .accessibilityIdentifier("user-profile-empty-forums")
         } else {
-            LazyVStack(spacing: 0) {
+            ReaderCardStack {
                 ForEach(Array(profile.followedForums.enumerated()), id: \.element.id) { index, forum in
-                    Button {
+                    ReaderCard(action: {
                         RecentForumStore.shared.save(forum)
                         openForum(forum)
-                    } label: {
+                    }) {
                         HStack(spacing: TiebaPureTheme.Spacing.sm) {
                             AvatarView(
                                 url: forum.avatarURL,
@@ -487,22 +487,12 @@ struct UserProfileView: View {
                                 .foregroundStyle(.tertiary)
                                 .accessibilityHidden(true)
                         }
-                        .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
-                        .padding(.horizontal, TiebaPureTheme.Spacing.md)
-                        .padding(.vertical, TiebaPureTheme.Spacing.xs)
-                        .contentShape(Rectangle())
+                        .frame(minHeight: 44, alignment: .leading)
                     }
-                    .buttonStyle(.plain)
                     .accessibilityLabel("进入\(forum.displayName)")
                     .accessibilityIdentifier("user-profile-forum-row-\(index)")
-
-                    if index < profile.followedForums.count - 1 {
-                        Divider()
-                            .padding(.leading, TiebaPureTheme.Spacing.md + TiebaPureTheme.AvatarSize.medium + TiebaPureTheme.Spacing.sm)
-                    }
                 }
             }
-            .background(Color(uiColor: .systemBackground))
         }
     }
 
@@ -978,6 +968,7 @@ private struct UserProfileEditSheet: View {
             Section("个人简介") {
                 TextEditor(text: $introduction)
                     .frame(minHeight: 112)
+                    .scrollContentBackground(.hidden)
                     .accessibilityLabel("个人简介")
                     .accessibilityIdentifier("user-profile-edit-introduction")
             }
@@ -1041,6 +1032,7 @@ private struct UserProfileEditSheet: View {
                 }
             }
         }
+        .readerSettingsSurface()
     }
 
     private var successContent: some View {
@@ -1234,7 +1226,7 @@ private struct UserProfileHeader: View {
         .padding(.horizontal, TiebaPureTheme.Spacing.md)
         .padding(.top, TiebaPureTheme.Spacing.sm)
         .padding(.bottom, TiebaPureTheme.Spacing.xxs)
-        .background(Color(uiColor: .systemBackground))
+        .background(TiebaPureTheme.ColorToken.readerSecondarySurface)
     }
 
     @ViewBuilder
@@ -1376,7 +1368,7 @@ private struct UserProfileHeader: View {
         .foregroundStyle(Color.primary)
         .background(
             profile.isFollowed
-                ? TiebaPureTheme.ColorToken.readerSecondarySurface
+                ? TiebaPureTheme.ColorToken.readerTertiarySurface
                 : TiebaPureTheme.ColorToken.primaryAccent.opacity(0.12),
             in: RoundedRectangle(cornerRadius: TiebaPureTheme.Radius.card, style: .continuous)
         )
@@ -1580,7 +1572,7 @@ private struct UserProfilePrivateState: View {
         }
         .frame(maxWidth: .infinity, minHeight: 220)
         .padding(TiebaPureTheme.Spacing.lg)
-        .background(Color(uiColor: .systemBackground))
+        .background(TiebaPureTheme.ColorToken.readerSecondarySurface)
         .accessibilityElement(children: .combine)
     }
 }

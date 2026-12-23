@@ -79,10 +79,11 @@ struct MetadataLine: View {
     var body: some View {
         Group {
             if items.isEmpty == false {
-                HStack(spacing: TiebaPureTheme.Spacing.xxs) {
+                HStack(alignment: .firstTextBaseline, spacing: TiebaPureTheme.Spacing.xxs) {
                     if let systemImage {
                         Image(systemName: systemImage)
-                            .font(.system(size: TiebaPureTheme.IconSize.inline))
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(.secondary)
                             .accessibilityHidden(true)
                     }
 

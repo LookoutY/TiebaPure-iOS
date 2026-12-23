@@ -6,6 +6,7 @@ struct HomeView: View {
     @EnvironmentObject private var contentSubmissionSettingsStore: ContentSubmissionSettingsStore
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.readerUsesVerticalBar) private var readerUsesVerticalBar
     @Environment(\.readingPreferences) private var readingPreferences
     let account: Account?
     var refreshToken: Int = 0
@@ -102,10 +103,8 @@ struct HomeView: View {
                 Button {
                     activeSearch = SearchRoute(keyword: "")
                 } label: {
-                    Image(systemName: "magnifyingglass")
+                    Label("搜索", systemImage: "magnifyingglass")
                 }
-                .minTouchTarget()
-                .accessibilityLabel("搜索")
                 .accessibilityHint("打开单独的搜索页面")
                 .accessibilityIdentifier("home-search-button")
             }
@@ -347,7 +346,7 @@ struct HomeView: View {
             .frame(maxWidth: .infinity)
             .padding(.top, TiebaPureTheme.Spacing.lg)
         } else {
-            LazyVStack(spacing: TiebaPureTheme.Spacing.sm, pinnedViews: []) {
+            ReaderCardStack {
                 ForEach(Array(threads.enumerated()), id: \.element.id) { index, thread in
                     ForumThreadRow(
                         thread: thread,
@@ -442,12 +441,9 @@ struct HomeView: View {
                 }
 
                 Color.clear
-                    .frame(height: 64)
+                    .frame(height: readerUsesVerticalBar || usesSplitDetailLayout ? TiebaPureTheme.Spacing.sm : 64)
                     .accessibilityHidden(true)
             }
-            .padding(.horizontal, TiebaPureTheme.Spacing.sm)
-            .padding(.vertical, TiebaPureTheme.Spacing.sm)
-            .readableWidth()
         }
     }
 

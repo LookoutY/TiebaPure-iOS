@@ -161,7 +161,9 @@ struct MeView: View {
                     .accessibilityHint("查看来源、许可证和源码链接")
                 }
             }
+            .readerSettingsSurface()
             .navigationTitle("我的")
+            .navigationBarTitleDisplayMode(.inline)
             .interactiveNavigationPopRevealSource()
             .navigationDestination(for: MeNavigationRoute.self) { route in
                 destination(for: route)

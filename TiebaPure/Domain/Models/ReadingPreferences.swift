@@ -144,17 +144,6 @@ enum ReaderLineSpacing: String, CaseIterable, Identifiable, Sendable {
             return "宽松"
         }
     }
-
-    fileprivate var multiplier: CGFloat {
-        switch self {
-        case .compact:
-            return 0.75
-        case .standard:
-            return 1
-        case .relaxed:
-            return 1.5
-        }
-    }
 }
 
 enum ReaderMediaLoadingPolicy: String, CaseIterable, Identifiable, Sendable {
@@ -206,6 +195,7 @@ struct ReadingPreferences: Equatable, Sendable {
 enum ReaderTextContext: Equatable, Sendable {
     case body
     case subpost
+    case summary
 }
 
 enum ReaderTypographyPolicy {
@@ -247,8 +237,14 @@ enum ReaderTypographyPolicy {
         _ preference: ReaderLineSpacing,
         context: ReaderTextContext
     ) -> CGFloat {
-        let standardSpacing: CGFloat = context == .subpost ? 2 : 4
-        return standardSpacing * preference.multiplier
+        // Feed titles and their short previews share the same compact rhythm.
+        // The reader setting applies to full text and nested replies only.
+        if context == .summary { return 2 }
+        switch preference {
+        case .compact: return context == .subpost ? 1.5 : 2
+        case .standard: return context == .subpost ? 2 : 3
+        case .relaxed: return context == .subpost ? 3 : 6
+        }
     }
 }
 

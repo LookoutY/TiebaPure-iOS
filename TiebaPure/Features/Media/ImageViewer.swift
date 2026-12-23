@@ -103,108 +103,109 @@ struct ImageViewer: View {
         }
     }
 
-    private var inlineImage: some View {
+    private var inlineFrame: some View {
         Color.clear
-        .aspectRatio(inlineAspectRatio, contentMode: .fit)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .overlay {
-            GeometryReader { proxy in
-                ZStack {
-                RoundedRectangle(cornerRadius: TiebaPureTheme.Radius.media, style: .continuous)
-                    .fill(TiebaPureTheme.ColorToken.readerTertiarySurface)
+            .aspectRatio(inlineAspectRatio, contentMode: .fit)
+            .frame(maxWidth: InlineImageLayoutPolicy.maximumWidth(aspectRatio: inlineAspectRatio))
+    }
 
-                TiebaRemoteImage(
-                    primaryURL: imageRequestSources.primaryURL,
-                    fallbackURL: imageRequestSources.fallbackURL,
-                    targetPixelSize: TiebaImageDecodePolicy.previewTargetPixelSize(
-                        for: proxy.size,
-                        displayScale: displayScale
-                    ),
-                    contentMode: .fill,
-                    showsProgress: true,
-                    retryTrigger: inlineRetryTrigger,
-                    showsRetryButton: false,
-                    showsResolvedImage: false,
-                    loadsAutomatically: isManualLoadAuthorized,
-                    onLoadStateChange: {
-                        inlineLoadState = $0
-                        if $0 != .success {
-                            previewSource.clearImage(
-                                sourceIdentity: previewSourceIdentity
-                            )
-                        }
-                    },
-                    onImageResolved: {
-                        previewSource.store(
-                            image: $0,
-                            sourceIdentity: previewSourceIdentity
+    private var inlineImage: some View {
+        inlineFrame
+            .overlay {
+                GeometryReader { proxy in
+                    ZStack {
+                        RoundedRectangle(cornerRadius: TiebaPureTheme.Radius.media, style: .continuous)
+                            .fill(TiebaPureTheme.ColorToken.readerTertiarySurface)
+
+                        TiebaRemoteImage(
+                            primaryURL: imageRequestSources.primaryURL,
+                            fallbackURL: imageRequestSources.fallbackURL,
+                            targetPixelSize: TiebaImageDecodePolicy.previewTargetPixelSize(
+                                for: proxy.size,
+                                displayScale: displayScale
+                            ),
+                            contentMode: .fill,
+                            showsProgress: true,
+                            retryTrigger: inlineRetryTrigger,
+                            showsRetryButton: false,
+                            showsResolvedImage: false,
+                            loadsAutomatically: isManualLoadAuthorized,
+                            onLoadStateChange: {
+                                inlineLoadState = $0
+                                if $0 != .success {
+                                    previewSource.clearImage(
+                                        sourceIdentity: previewSourceIdentity
+                                    )
+                                }
+                            },
+                            onImageResolved: {
+                                previewSource.store(
+                                    image: $0,
+                                    sourceIdentity: previewSourceIdentity
+                                )
+                            }
                         )
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+                        if mediaRequestPolicy.loadsAutomatically == false,
+                            inlineLoadState == .empty
+                        {
+                            Image(systemName: "arrow.down.circle")
+                                .font(.system(size: 30, weight: .medium))
+                                .foregroundStyle(.secondary)
+                                .frame(width: 44, height: 44)
+                                .background(.regularMaterial, in: Circle())
+                                .allowsHitTesting(false)
+                                .accessibilityHidden(true)
+                        }
+
+                        // This is the sole visible thumbnail and the canonical source
+                        // registered with the app-owned transition scene. Keeping one
+                        // bitmap owner prevents a transition copy from drifting inside
+                        // the cell when the feed resumes scrolling after dismissal.
+                        ImagePreviewSourceAnchorReader(
+                            anchor: previewSource,
+                            sourceIdentity: previewSourceIdentity,
+                            onTransitionTap: activateInlineImage
+                        )
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .allowsHitTesting(false)
+
+                        if isTallImage {
+                            Text("查看原图")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 5)
+                                .background(.black.opacity(0.62), in: Capsule())
+                                .padding(TiebaPureTheme.Spacing.xs)
+                                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                                .allowsHitTesting(false)
+                                .accessibilityHidden(true)
+                        }
                     }
-                )
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-                if mediaRequestPolicy.loadsAutomatically == false,
-                   inlineLoadState == .empty {
-                    Image(systemName: "arrow.down.circle")
-                        .font(.system(size: 30, weight: .medium))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 44, height: 44)
-                        .background(.regularMaterial, in: Circle())
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
-                }
-
-                // This is the sole visible thumbnail and the canonical source
-                // registered with the app-owned transition scene. Keeping one
-                // bitmap owner prevents a transition copy from drifting inside
-                // the cell when the feed resumes scrolling after dismissal.
-                ImagePreviewSourceAnchorReader(
-                    anchor: previewSource,
-                    sourceIdentity: previewSourceIdentity,
-                    onTransitionTap: activateInlineImage
-                )
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .allowsHitTesting(false)
-
-                if isTallImage {
-                    Text("查看原图")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 5)
-                        .background(.black.opacity(0.62), in: Capsule())
-                        .padding(TiebaPureTheme.Spacing.xs)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
                 }
             }
-            }
-        }
-        .frame(maxHeight: InlineImageLayoutPolicy.maximumInlineHeight)
-        .clipShape(RoundedRectangle(cornerRadius: TiebaPureTheme.Radius.media, style: .continuous))
-        .contentShape(RoundedRectangle(cornerRadius: TiebaPureTheme.Radius.media, style: .continuous))
-        .clipped()
+            .clipShape(RoundedRectangle(cornerRadius: TiebaPureTheme.Radius.media, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: TiebaPureTheme.Radius.media, style: .continuous))
+            .clipped()
     }
 
     private var imagePlaceholder: some View {
-        Color.clear
-        .aspectRatio(inlineAspectRatio, contentMode: .fit)
-        .frame(maxHeight: InlineImageLayoutPolicy.maximumInlineHeight)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .overlay {
-            ZStack {
-                RoundedRectangle(cornerRadius: TiebaPureTheme.Radius.media, style: .continuous)
-                    .fill(TiebaPureTheme.ColorToken.readerTertiarySurface)
+        inlineFrame
+            .overlay {
+                ZStack {
+                    RoundedRectangle(cornerRadius: TiebaPureTheme.Radius.media, style: .continuous)
+                        .fill(TiebaPureTheme.ColorToken.readerTertiarySurface)
 
-                Image(systemName: "photo")
-                    .font(.system(size: 28))
-                    .foregroundStyle(.secondary)
-                    .accessibilityHidden(true)
+                    Image(systemName: "photo")
+                        .font(.system(size: 28))
+                        .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
+                }
             }
-        }
-        .clipShape(RoundedRectangle(cornerRadius: TiebaPureTheme.Radius.media, style: .continuous))
-        .clipped()
+            .clipShape(RoundedRectangle(cornerRadius: TiebaPureTheme.Radius.media, style: .continuous))
+            .clipped()
     }
 
     private static func sourceIdentity(for image: ImageContent) -> String {
@@ -285,8 +286,14 @@ struct ImageViewer: View {
 }
 
 enum InlineImageLayoutPolicy {
-    static let maximumInlineHeight: CGFloat = 600
-    static let minimumDisplayAspectRatio: CGFloat = 2.0 / 3.0
+    static let maximumInlineHeight: CGFloat = 360
+    static let minimumDisplayAspectRatio: CGFloat = 0.8
+
+    // Limit the proposed width as well as the height so the preview and
+    // its full-screen transition anchor keep the same aspect ratio.
+    static func maximumWidth(aspectRatio: CGFloat) -> CGFloat {
+        min(480, maximumInlineHeight * aspectRatio)
+    }
 
     static func aspectRatio(for image: ImageContent) -> CGFloat {
         guard image.width > 0, image.height > 0 else { return 1 }
@@ -302,9 +309,9 @@ enum InlineImageLayoutPolicy {
     }
 
     static func height(containerWidth: CGFloat, image: ImageContent) -> CGFloat {
+        guard containerWidth.isFinite, containerWidth > 0 else { return 0 }
         let aspectRatio = displayAspectRatio(for: image)
-        guard aspectRatio > 0 else { return containerWidth }
-        return min(containerWidth / aspectRatio, containerWidth * 1.5, maximumInlineHeight)
+        return min(containerWidth, maximumWidth(aspectRatio: aspectRatio)) / aspectRatio
     }
 }
 

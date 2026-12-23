@@ -40,13 +40,10 @@ struct PostRowView: View {
             isMainPost: isMainPost,
             hasPreviewSubposts: post.previewSubposts.isEmpty == false
         )
-        ReaderCard(
-            showsDivider: isMainPost == false,
-            contentBottomPadding: metadataPlacement.cardBottomPadding
-        ) {
+        ReaderCard(contentBottomPadding: metadataPlacement.cardBottomPadding) {
             VStack(
                 alignment: .leading,
-                spacing: isMainPost ? TiebaPureTheme.Spacing.md : ThreadReplyLayout.headerContentSpacing
+                spacing: isMainPost ? TiebaPureTheme.Spacing.xs : ThreadReplyLayout.headerContentSpacing
             ) {
                 UserHeaderView(
                     author: post.author,
@@ -78,7 +75,7 @@ struct PostRowView: View {
                             accessibilityIdentifier: "thread-main-title"
                         )
                             .fixedSize(horizontal: false, vertical: true)
-                            .padding(.bottom, TiebaPureTheme.Spacing.sm)
+                            .padding(.bottom, TiebaPureTheme.Spacing.xs)
                     }
 
                     ContentBlocksView(
@@ -119,6 +116,8 @@ struct PostRowView: View {
                 .padding(.leading, isMainPost ? 0 : ThreadReplyLayout.bodyLeadingInset)
             }
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(isMainPost ? "thread-main-card" : "thread-reply-card-\(post.id)")
     }
 
     private var isThreadAuthor: Bool {
@@ -317,7 +316,6 @@ enum ThreadReplyLayout {
     static let headerContentSpacing: CGFloat = TiebaPureTheme.Spacing.xxs
     static let bodyStackSpacing: CGFloat = 0
     static let metadataHitHeight: CGFloat = 44
-    static let sectionSeparatorHeight: CGFloat = TiebaPureTheme.Spacing.xs
     static let previewTopPadding: CGFloat = TiebaPureTheme.Spacing.sm
     static let previewBottomPadding: CGFloat = TiebaPureTheme.Spacing.xxs
 }
@@ -429,17 +427,16 @@ struct ThreadPostMetadataView: View {
 
                 if let onReply {
                     Button(action: onReply) {
-                        Label("回复", systemImage: "bubble.left")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                            .fixedSize(horizontal: true, vertical: false)
-                            .frame(
-                                minWidth: 56,
-                                minHeight: placement.visualHeight,
-                                alignment: .trailing
-                            )
-                            .contentShape(Rectangle())
+                        ViewThatFits(in: .horizontal) {
+                            Label("回复", systemImage: "arrowshape.turn.up.left")
+                                .fixedSize(horizontal: true, vertical: false)
+                            Image(systemName: "arrowshape.turn.up.left")
+                        }
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(TiebaPureTheme.ColorToken.primaryAccent)
+                        .padding(.horizontal, TiebaPureTheme.Spacing.xs)
+                        .frame(minWidth: 44, minHeight: placement.visualHeight)
+                        .background(TiebaPureTheme.ColorToken.primaryAccent.opacity(0.10), in: Capsule())
                     }
                     .buttonStyle(.plain)
                     .contentShape(

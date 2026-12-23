@@ -61,31 +61,51 @@ extension EnvironmentValues {
         get { self[ReaderSplitListColumnKey.self] }
         set { self[ReaderSplitListColumnKey.self] = newValue }
     }
+
+    var readerUsesVerticalBar: Bool {
+        #if canImport(SwiftUI, _version: 8.1)
+        if #available(iOS 27.1, *) {
+            return toolbarVerticalEdge != nil
+        }
+        #endif
+        return false
+    }
 }
 
-enum ReaderSplitColumnWidthPolicy {
-    private static let minimumListWidth: CGFloat = 320
-    private static let maximumListWidth: CGFloat = 560
-    private static let minimumDetailWidth: CGFloat = 440
-    private static let listFraction: CGFloat = 0.4
+struct ReaderSplitColumnWidthPolicy {
+    let minimumList: CGFloat
+    let preferredList: CGFloat
+    let maximumList: CGFloat
+    let minimumDetail: CGFloat
+    let preferredDetail: CGFloat
 
-    static func preferredWidth(containerWidth: CGFloat) -> CGFloat {
-        guard containerWidth.isFinite, containerWidth > 0 else { return 400 }
-        let maximumLeavingDetail = max(containerWidth - minimumDetailWidth, 0)
-        return min(
-            max(containerWidth * listFraction, minimumListWidth),
-            min(maximumListWidth, maximumLeavingDetail)
-        )
+    init(containerWidth: CGFloat) {
+        let width = containerWidth.isFinite && containerWidth > 0 ? containerWidth : 1_000
+        // UIKit can restore a dragged portrait width in landscape. Grow the
+        // lower bound with the window so the list stays readable on rotation.
+        minimumList = min(width * 0.44, max(280, width * 0.37), 520)
+        minimumDetail = min(300, width * 0.48)
+        maximumList = min(640, width * 0.6, width - minimumDetail)
+        // Near-even columns on the Duo inner display, 40% on larger tablets.
+        preferredList = min(width * 0.48, max(384, width * 0.4), 560)
+        preferredDetail = width - preferredList
     }
 }
 
 /// Detail-column resting state before any thread is selected.
 struct ReaderSplitDetailPlaceholder: View {
+    private var instruction: Text {
+        if #available(iOS 26.0, *) {
+            return Text("从左侧打开帖子，拖动分隔线可调整两栏宽度。")
+        }
+        return Text("从左侧列表中打开的帖子会显示在这里。")
+    }
+
     var body: some View {
         CompatibleUnavailableView(
             "选择一个帖子开始阅读",
             systemImage: "text.bubble",
-            description: Text("从左侧列表中打开的帖子会显示在这里。")
+            description: instruction
         )
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(TiebaPureTheme.ColorToken.readerGroupedBackground)
@@ -95,10 +115,11 @@ struct ReaderSplitDetailPlaceholder: View {
 
 /// Two-column reader layout for regular-width screens. The leading column
 /// hosts the tab's existing navigation stack; thread opens from lists inside
-/// it land in a shared detail column. Compact width keeps the plain stack so
-/// iPhone and narrow iPad Split View behavior is unchanged.
+/// it land in a shared detail column. Compact windows, including the Duo
+/// cover display, keep a single stack.
 struct ReaderSplitLayout<Route: Hashable, ListColumn: View, DetailRoot: View>: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @State private var columnVisibility: NavigationSplitViewVisibility = .doubleColumn
 
     let account: Account?
     @Binding var navigationPath: [Route]
@@ -129,20 +150,24 @@ struct ReaderSplitLayout<Route: Hashable, ListColumn: View, DetailRoot: View>: V
     var body: some View {
         if horizontalSizeClass == .regular {
             GeometryReader { geometry in
-                let leadingColumnWidth = ReaderSplitColumnWidthPolicy.preferredWidth(
-                    containerWidth: geometry.size.width
-                )
-
-                splitNavigation(leadingColumnWidth: leadingColumnWidth)
+                splitNavigation(widths: ReaderSplitColumnWidthPolicy(containerWidth: geometry.size.width))
             }
         } else {
             compactNavigation
         }
     }
 
-    private func splitNavigation(leadingColumnWidth: CGFloat) -> some View {
-        NavigationSplitView(columnVisibility: .constant(.doubleColumn)) {
-            splitListNavigation(leadingColumnWidth: leadingColumnWidth)
+    private func splitNavigation(widths: ReaderSplitColumnWidthPolicy) -> some View {
+        NavigationSplitView(columnVisibility: $columnVisibility) {
+            splitListStack
+                .overlay(alignment: .trailing) { columnSeparator }
+                .navigationSplitViewColumnWidth(
+                    min: widths.minimumList,
+                    ideal: widths.preferredList,
+                    max: widths.maximumList
+                )
+                .environment(\.isReaderSplitListColumn, true)
+                .environment(\.readerSplitOpenThread, ReaderSplitOpenThreadAction(open: resolvedOpenThread))
         } detail: {
             NavigationStack(path: $detailPath) {
                 detailRoot(ReaderSplitDetailPlaceholder())
@@ -161,32 +186,27 @@ struct ReaderSplitLayout<Route: Hashable, ListColumn: View, DetailRoot: View>: V
                         .id(route)
                     }
             }
+            .navigationSplitViewColumnWidth(min: widths.minimumDetail, ideal: widths.preferredDetail)
         }
         .navigationSplitViewStyle(.balanced)
+        .environment(\.readerCardLayout, .split)
     }
 
-    @ViewBuilder
-    private func splitListNavigation(leadingColumnWidth: CGFloat) -> some View {
-        if #available(iOS 17.0, *) {
-            // A sidebar toggle could hide the list and strand the detail
-            // thread without a way back.
-            splitListStack
-                .toolbar(removing: .sidebarToggle)
-                .navigationSplitViewColumnWidth(leadingColumnWidth)
-                .environment(\.isReaderSplitListColumn, true)
-                .environment(
-                    \.readerSplitOpenThread,
-                    ReaderSplitOpenThreadAction(open: resolvedOpenThread)
-                )
-        } else {
-            splitListStack
-                .navigationSplitViewColumnWidth(leadingColumnWidth)
-                .environment(\.isReaderSplitListColumn, true)
-                .environment(
-                    \.readerSplitOpenThread,
-                    ReaderSplitOpenThreadAction(open: resolvedOpenThread)
-                )
+    // Only mark the draggable boundary. The native separator still owns drag
+    // gestures, pointer feedback and layout around an active hinge.
+    private var columnSeparator: some View {
+        ZStack(alignment: .trailing) {
+            Rectangle()
+                .fill(TiebaPureTheme.ColorToken.readerSeparator)
+                .frame(width: 0.5)
+            if #available(iOS 26.0, *) {
+                Capsule()
+                    .fill(Color(uiColor: .systemGray))
+                    .frame(width: 4, height: 36)
+            }
         }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 
     private var splitListStack: some View {

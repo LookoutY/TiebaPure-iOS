@@ -6,54 +6,37 @@ import XCTest
 
 final class TiebaPureSmokeTests: XCTestCase {
     func testReaderSplitColumnWidthUsesLandscapeSpaceWithoutStarvingDetail() {
-        XCTAssertEqual(
-            ReaderSplitColumnWidthPolicy.preferredWidth(
-                containerWidth: 1_366
-            ),
-            546.4,
-            accuracy: 0.01
-        )
-        XCTAssertEqual(
-            ReaderSplitColumnWidthPolicy.preferredWidth(
-                containerWidth: 1_194
-            ),
-            477.6,
-            accuracy: 0.01
-        )
-        XCTAssertGreaterThanOrEqual(
-            1_194 - ReaderSplitColumnWidthPolicy.preferredWidth(
-                containerWidth: 1_194
-            ),
-            440
-        )
+        for width: CGFloat in [1_024, 1_158, 1_194, 1_366] {
+            let columns = ReaderSplitColumnWidthPolicy(containerWidth: width)
+            XCTAssertEqual(columns.preferredList, width * 0.4, accuracy: 0.01)
+            XCTAssertGreaterThanOrEqual(columns.minimumList - 2 * TiebaPureTheme.Spacing.xs, width * 0.35)
+            XCTAssertGreaterThanOrEqual(columns.preferredDetail, 440)
+        }
     }
 
-    func testReaderSplitColumnWidthChangesContinuouslyAndPreservesNarrowDetail() {
-        XCTAssertEqual(
-            ReaderSplitColumnWidthPolicy.preferredWidth(
-                containerWidth: 1_024
-            ),
-            409.6,
-            accuracy: 0.01
-        )
-        XCTAssertEqual(
-            ReaderSplitColumnWidthPolicy.preferredWidth(containerWidth: 700),
-            260,
-            accuracy: 0.01
-        )
-        XCTAssertEqual(
-            ReaderSplitColumnWidthPolicy.preferredWidth(containerWidth: 940)
-                - ReaderSplitColumnWidthPolicy.preferredWidth(containerWidth: 939),
-            0.4,
-            accuracy: 0.01
-        )
-        XCTAssertEqual(
-            ReaderSplitColumnWidthPolicy.preferredWidth(
-                containerWidth: 0
-            ),
-            400,
-            accuracy: 0.01
-        )
+    func testReaderSplitGivesBothColumnsRoomToResizeOnDuo() {
+        XCTAssertEqual(ReaderSplitColumnWidthPolicy(containerWidth: 669).preferredList, 321.12, accuracy: 0.01)
+        for width: CGFloat in [669, 700, 744, 867, 951] {
+            let columns = ReaderSplitColumnWidthPolicy(containerWidth: width)
+            XCTAssertGreaterThanOrEqual(columns.preferredList, 320)
+            XCTAssertGreaterThan(columns.preferredList - columns.minimumList, 30)
+            XCTAssertGreaterThan(columns.maximumList - columns.preferredList, 30)
+            XCTAssertGreaterThanOrEqual(width - columns.maximumList, 300)
+            XCTAssertEqual(columns.preferredList + columns.preferredDetail, width, accuracy: 0.01)
+        }
+    }
+
+    func testReaderSplitWidthIsContinuousAndSafeDuringResize() {
+        for width in 580...1_600 {
+            let columns = ReaderSplitColumnWidthPolicy(containerWidth: CGFloat(width))
+            let previous = ReaderSplitColumnWidthPolicy(containerWidth: CGFloat(width - 1))
+            XCTAssertLessThanOrEqual(columns.minimumList, columns.preferredList)
+            XCTAssertLessThanOrEqual(columns.preferredList, columns.maximumList)
+            XCTAssertLessThanOrEqual(abs(columns.preferredList - previous.preferredList), 0.5)
+        }
+        for width: CGFloat in [0, -1, .infinity, .nan] {
+            XCTAssertEqual(ReaderSplitColumnWidthPolicy(containerWidth: width).preferredList, 400)
+        }
     }
 
     func testForumThreadRowShowsMoreTitleLinesOnlyInSplitList() {
@@ -1308,20 +1291,15 @@ final class TiebaPureSmokeTests: XCTestCase {
     }
 
     func testForumFeedMediaLayoutProducesBoundedContainerHeight() {
-        XCTAssertEqual(
-            ForumFeedMediaLayoutPolicy.containerHeight(containerWidth: 320, totalCount: 1),
-            160
-        )
-        XCTAssertEqual(
-            ForumFeedMediaLayoutPolicy.containerHeight(containerWidth: 320, totalCount: 2),
-            320.0 / 3.0,
-            accuracy: 0.001
-        )
-        XCTAssertEqual(
-            ForumFeedMediaLayoutPolicy.containerHeight(containerWidth: 320, totalCount: 9),
-            320.0 / 3.0,
-            accuracy: 0.001
-        )
+        XCTAssertEqual(ForumFeedMediaLayoutPolicy.containerHeight(containerWidth: 240, totalCount: 1), 120)
+        XCTAssertEqual(ForumFeedMediaLayoutPolicy.containerHeight(containerWidth: 240, totalCount: 3), 80)
+        for width: CGFloat in [320, 390, 669, 1_024] {
+            XCTAssertEqual(ForumFeedMediaLayoutPolicy.containerHeight(containerWidth: width, totalCount: 1), 144)
+            XCTAssertEqual(ForumFeedMediaLayoutPolicy.containerHeight(containerWidth: width, totalCount: 2), 100)
+            XCTAssertEqual(ForumFeedMediaLayoutPolicy.containerHeight(containerWidth: width, totalCount: 9), 100)
+        }
+        XCTAssertEqual(ForumFeedMediaLayoutPolicy.containerHeight(containerWidth: 320, totalCount: 0), 0)
+        XCTAssertEqual(ForumFeedMediaLayoutPolicy.containerHeight(containerWidth: .nan, totalCount: 1), 0)
     }
 
     func testTiebaImageRequestsUseTiebaHeadersAndCache() throws {
@@ -3366,12 +3344,28 @@ final class TiebaPureSmokeTests: XCTestCase {
         XCTAssertEqual(SubpostSheetTitle.text(floor: 2, count: 10), "2楼的回复(10条)")
     }
 
-    func testSubpostDetailUsesCompactLabelFreeSeparator() {
-        XCTAssertEqual(SubpostDetailSectionLayout.separatorHeight, 12)
-        XCTAssertGreaterThan(
-            SubpostDetailSectionLayout.separatorHeight,
-            ThreadReplyLayout.sectionSeparatorHeight
-        )
+    func testReaderCardStackKeepsGuttersOnNarrowSplitColumns() {
+        XCTAssertEqual(ReaderCardLayout.spacing, 8)
+        XCTAssertEqual(ReaderCardLayout.standard.margin, 12)
+        XCTAssertEqual(ReaderCardLayout.split.margin, 8)
+        let columns = ReaderSplitColumnWidthPolicy(containerWidth: 669)
+        let inset = ReaderCardLayout.split.margin + ReaderCardLayout.split.contentInset
+        XCTAssertGreaterThanOrEqual(columns.minimumList - 2 * inset, 240)
+        XCTAssertGreaterThanOrEqual(columns.minimumDetail - 2 * inset - ThreadReplyLayout.bodyLeadingInset, 210)
+    }
+
+    @MainActor
+    func testCardContentInsetsApplyWithoutAddingASeparatorRow() throws {
+        for layout: ReaderCardLayout in [.standard, .split] {
+            let card = ReaderCard(contentBottomPadding: 8) {
+                Color.clear.frame(width: 100, height: 44)
+            }
+            .environment(\.readerCardLayout, layout)
+            .fixedSize()
+            let size = try XCTUnwrap(ImageRenderer(content: card).uiImage?.size)
+            XCTAssertEqual(size.width, 100 + 2 * layout.contentInset, accuracy: 0.5)
+            XCTAssertEqual(size.height, 60, accuracy: 0.1)
+        }
     }
 
     func testSubpostRightSwipeDismissPolicyAcceptsOnlyIntentionalRightSwipes() {
@@ -3889,9 +3883,13 @@ final class TiebaPureSmokeTests: XCTestCase {
         let summaryFont = try XCTUnwrap(
             summary.attribute(.font, at: 0, effectiveRange: nil) as? UIFont
         )
+        let summaryParagraph = try XCTUnwrap(
+            summary.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle
+        )
 
         XCTAssertGreaterThan(customizedFont.pointSize, standardFont.pointSize)
         XCTAssertEqual(customizedParagraph.lineSpacing, 6, accuracy: 0.001)
+        XCTAssertEqual(summaryParagraph.lineSpacing, 2, accuracy: 0.001)
         XCTAssertEqual(
             summaryFont.pointSize,
             InlineContentText.Style.preview.font(readerFontSize: .standard).pointSize,

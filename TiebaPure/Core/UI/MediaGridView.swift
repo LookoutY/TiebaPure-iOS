@@ -76,13 +76,18 @@ struct MediaGridView: View {
         ZStack(alignment: .bottomTrailing) {
             if usesCompactFeedLayout {
                 Color.clear
-                    .frame(maxWidth: .infinity)
                     .aspectRatio(
                         ForumFeedMediaLayoutPolicy.containerAspectRatio(totalCount: totalItemCount),
                         contentMode: .fit
                     )
+                    // Constrain the row before laying out the thumbnails, badge
+                    // and tap anchors. The individual items fill this overlay.
+                    .frame(
+                        maxWidth: ForumFeedMediaLayoutPolicy.maximumWidth,
+                        maxHeight: maxItemHeight ?? ForumFeedMediaLayoutPolicy.maximumHeight(totalCount: totalItemCount)
+                    )
                     .overlay {
-                        HStack(spacing: TiebaPureTheme.Spacing.xs) {
+                        HStack(spacing: 6) {
                             ForEach(items) { item in
                                 mediaButton(item)
                                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -99,6 +104,7 @@ struct MediaGridView: View {
             ) {
                 Label("\(totalItemCount)", systemImage: "photo.on.rectangle")
                     .font(.caption2.weight(.semibold))
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .foregroundStyle(.white)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 5)
@@ -514,8 +520,14 @@ private struct MediaThumbnailView: View {
 }
 
 enum ForumFeedMediaLayoutPolicy {
+    static let maximumWidth: CGFloat = 420
+
     static func visibleItemCount(totalCount: Int) -> Int {
         min(max(totalCount, 0), 3)
+    }
+
+    static func maximumHeight(totalCount: Int) -> CGFloat {
+        totalCount <= 1 ? 144 : 100
     }
 
     static func containerAspectRatio(totalCount: Int) -> CGFloat {
@@ -523,7 +535,11 @@ enum ForumFeedMediaLayoutPolicy {
     }
 
     static func containerHeight(containerWidth: CGFloat, totalCount: Int) -> CGFloat {
-        containerWidth / containerAspectRatio(totalCount: totalCount)
+        guard containerWidth.isFinite, containerWidth > 0, totalCount > 0 else { return 0 }
+        return min(
+            min(containerWidth, maximumWidth) / containerAspectRatio(totalCount: totalCount),
+            maximumHeight(totalCount: totalCount)
+        )
     }
 
     static func thumbnailAspectRatio(totalCount: Int, visibleCount: Int) -> CGFloat {

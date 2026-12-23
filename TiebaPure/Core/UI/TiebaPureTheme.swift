@@ -13,7 +13,7 @@ enum TiebaPureTheme {
     enum Radius {
         static let chip: CGFloat = 6
         static let media: CGFloat = 8
-        static let card: CGFloat = 8
+        static let card: CGFloat = 12
     }
 
     enum AvatarSize {
@@ -37,14 +37,27 @@ enum TiebaPureTheme {
         static let primaryAccent = Color(uiColor: .systemBlue)
         static let videoAccent = Color(red: 0.96, green: 0.62, blue: 0.04)
         static let readerGroupedBackground = Color(uiColor: .systemGroupedBackground)
-        static let readerSectionBand = Color(uiColor: .secondarySystemBackground)
+        static let readerSectionBand = readerGroupedBackground
         static let readerSecondarySurface = Color(uiColor: .secondarySystemGroupedBackground)
         static let readerTertiarySurface = Color(uiColor: .tertiarySystemGroupedBackground)
-        static let readerSeparator = Color(uiColor: .separator)
+        static let readerSeparator = Color(uiColor: .opaqueSeparator)
+        static let readerCardOutline = Color(uiColor: UIColor { traits in
+            if traits.accessibilityContrast == .high { return .opaqueSeparator }
+            return traits.userInterfaceStyle == .dark
+                ? UIColor.white.withAlphaComponent(0.14)
+                : UIColor.black.withAlphaComponent(0.06)
+        })
     }
 }
 
 extension View {
+    func readerListTitle(lineLimit: Int = 2) -> some View {
+        font(.callout.weight(.semibold))
+            .lineSpacing(ReaderTypographyPolicy.lineSpacing(.standard, context: .summary))
+            .lineLimit(lineLimit)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
     func readableWidth(alignment: Alignment = .center) -> some View {
         frame(maxWidth: TiebaPureTheme.ReadableWidth.maxTablet, alignment: alignment)
     }
@@ -52,7 +65,6 @@ extension View {
     func minTouchTarget() -> some View {
         frame(minWidth: 44, minHeight: 44)
     }
-
 }
 
 enum PaginationPrefetchPolicy {

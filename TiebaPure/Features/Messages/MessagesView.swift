@@ -31,7 +31,6 @@ struct MessagesView: View {
         VStack(spacing: 0) {
             if account != nil {
                 kindPicker
-                    .readableWidth()
             }
 
             content
@@ -88,10 +87,10 @@ struct MessagesView: View {
             Text("@我的").tag(MessageKind.at)
         }
         .pickerStyle(.segmented)
-        .frame(maxWidth: 320)
+        .padding(.horizontal, TiebaPureTheme.Spacing.xs)
         .frame(minHeight: 44)
-        .padding(.horizontal, TiebaPureTheme.Spacing.md)
-        .padding(.vertical, TiebaPureTheme.Spacing.xs)
+        .readerCardSurface()
+        .readerCardMargins(vertical: TiebaPureTheme.Spacing.xxs)
         .accessibilityIdentifier("messages-kind-picker")
     }
 
@@ -129,7 +128,7 @@ struct MessagesView: View {
 
     private var messageList: some View {
         ScrollView {
-            LazyVStack(spacing: 0) {
+            ReaderCardStack {
                 ForEach(Array(items.enumerated()), id: \.element.id) { index, message in
                     ReaderCard(action: { openMessage(message) }) {
                         MessageRow(message: message)
@@ -179,7 +178,6 @@ struct MessagesView: View {
                     .frame(height: 32)
                     .accessibilityHidden(true)
             }
-            .readableWidth()
         }
         .background(TiebaPureTheme.ColorToken.readerGroupedBackground)
         .accessibilityIdentifier("messages-list")

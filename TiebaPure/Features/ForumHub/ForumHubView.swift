@@ -41,11 +41,12 @@ struct ForumHubView: View {
         }
     }
 
-    private var hubColumn: some View {
-        Form {
-            Section("打开贴吧") {
+    private var hubCards: some View {
+        ReaderCardStack {
+            ForumHubCard {
                 HStack(spacing: TiebaPureTheme.Spacing.sm) {
                     TextField("输入吧名", text: $forumInput)
+                        .frame(minHeight: 44)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .submitLabel(.go)
@@ -62,10 +63,13 @@ struct ForumHubView: View {
                     .disabled(forumInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     .accessibilityLabel("进入贴吧")
                 }
+            } header: {
+                Text("打开贴吧")
+                    .accessibilityAddTraits(.isHeader)
             }
 
             if visibleRecentForums.isEmpty == false {
-                Section {
+                ForumHubCard {
                     ForumTileGrid(
                         tiles: visibleRecentForums.map { recent in
                             ForumTile(
@@ -82,13 +86,13 @@ struct ForumHubView: View {
                 } header: {
                     HStack {
                         Text("最近浏览")
+                            .accessibilityAddTraits(.isHeader)
                         Spacer(minLength: TiebaPureTheme.Spacing.sm)
                         if isManagingRecentForums {
                             Button("清空") {
                                 showsClearRecentConfirmation = true
                             }
                             .font(.footnote)
-                            .textCase(nil)
                             .accessibilityLabel("清空最近浏览的贴吧")
                             .accessibilityIdentifier("forum-hub-recent-clear")
 
@@ -96,7 +100,6 @@ struct ForumHubView: View {
                                 isManagingRecentForums = false
                             }
                             .font(.footnote.weight(.semibold))
-                            .textCase(nil)
                             .padding(.leading, TiebaPureTheme.Spacing.sm)
                             .accessibilityIdentifier("forum-hub-recent-manage-done")
                         } else {
@@ -104,7 +107,6 @@ struct ForumHubView: View {
                                 isManagingRecentForums = true
                             }
                             .font(.footnote)
-                            .textCase(nil)
                             .accessibilityLabel("管理最近浏览的贴吧")
                             .accessibilityIdentifier("forum-hub-recent-manage")
                         }
@@ -112,7 +114,7 @@ struct ForumHubView: View {
                 }
             }
 
-            Section {
+            ForumHubCard {
                 if let account {
                     if isLoadingFollowed && didLoadFollowed == false {
                         ProgressView()
@@ -161,6 +163,7 @@ struct ForumHubView: View {
             } header: {
                 HStack {
                     Text("关注贴吧")
+                        .accessibilityAddTraits(.isHeader)
                     Spacer(minLength: TiebaPureTheme.Spacing.sm)
                     if account != nil, visibleFollowedForums.isEmpty == false {
                         if signCoordinator.isRunning {
@@ -172,7 +175,6 @@ struct ForumHubView: View {
                                 startSignAllFollowedForums()
                             }
                             .font(.footnote)
-                            .textCase(nil)
                             .accessibilityLabel("为关注的贴吧签到")
                             .accessibilityIdentifier("forum-hub-sign-all")
                         }
@@ -180,7 +182,14 @@ struct ForumHubView: View {
                 }
             }
         }
-        .scrollContentBackground(.hidden)
+    }
+
+    private var hubColumn: some View {
+        ScrollView {
+            hubCards
+        }
+        .scrollBounceBehavior(.always, axes: .vertical)
+        .scrollDismissesKeyboard(.interactively)
         .accessibilityIdentifier("forum-hub-list")
         .shortPullRefresh(
             isEnabled: isLoadingFollowed == false,
@@ -639,45 +648,64 @@ struct ForumTile: Identifiable, Equatable {
     let forum: Forum
 }
 
-/// Forums read as a wall of small squares rather than a list of rows: the name
-/// and avatar are the whole point, and a grid fits several times as many on
-/// screen.
+private struct ForumHubCard<Content: View, Header: View>: View {
+    @ViewBuilder let content: () -> Content
+    @ViewBuilder let header: () -> Header
+
+    var body: some View {
+        ReaderCard {
+            VStack(alignment: .leading, spacing: TiebaPureTheme.Spacing.xs) {
+                header()
+                    .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                content()
+            }
+        }
+    }
+}
+
+/// Keep the icon grid at ordinary sizes. At accessibility sizes the name
+/// needs the card's full width instead of a single truncated grid cell.
 private struct ForumTileGrid: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let tiles: [ForumTile]
     let isManaging: Bool
     let onOpen: (Forum) -> Void
     let onDelete: ((String) -> Void)?
 
-    private let columns = [
-        GridItem(.adaptive(minimum: 76, maximum: 120), spacing: TiebaPureTheme.Spacing.sm)
-    ]
+    private var columns: [GridItem] {
+        if dynamicTypeSize.isAccessibilitySize { return [GridItem(.flexible())] }
+        return [GridItem(.adaptive(minimum: 76, maximum: 120), spacing: TiebaPureTheme.Spacing.sm)]
+    }
 
     var body: some View {
         LazyVGrid(columns: columns, spacing: TiebaPureTheme.Spacing.md) {
             ForEach(tiles) { tile in
                 ForumTileButton(
                     tile: tile,
+                    usesRow: dynamicTypeSize.isAccessibilitySize,
                     isManaging: isManaging,
                     onOpen: { onOpen(tile.forum) },
                     onDelete: onDelete.map { delete in { delete(tile.id) } }
                 )
             }
         }
-        .padding(.vertical, TiebaPureTheme.Spacing.xs)
-        .listRowInsets(EdgeInsets(
-            top: TiebaPureTheme.Spacing.xs,
-            leading: TiebaPureTheme.Spacing.md,
-            bottom: TiebaPureTheme.Spacing.xs,
-            trailing: TiebaPureTheme.Spacing.md
-        ))
+        .padding(.top, TiebaPureTheme.Spacing.xxs)
     }
 }
 
 private struct ForumTileButton: View {
     let tile: ForumTile
+    let usesRow: Bool
     let isManaging: Bool
     let onOpen: () -> Void
     let onDelete: (() -> Void)?
+
+    private var layout: AnyLayout {
+        usesRow
+            ? AnyLayout(HStackLayout(spacing: TiebaPureTheme.Spacing.sm))
+            : AnyLayout(VStackLayout(spacing: TiebaPureTheme.Spacing.xs))
+    }
 
     var body: some View {
         Button {
@@ -686,16 +714,18 @@ private struct ForumTileButton: View {
             guard isManaging == false else { return }
             onOpen()
         } label: {
-            VStack(spacing: TiebaPureTheme.Spacing.xs) {
+            layout {
                 AvatarView(url: tile.avatarURL, title: tile.title, size: 52)
 
                 Text(tile.title)
                     .font(.caption)
                     .foregroundStyle(.primary)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
+                    .lineLimit(usesRow ? nil : 1)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .frame(maxWidth: .infinity)
+            .padding(.trailing, usesRow && isManaging ? 44 : 0)
+            .frame(maxWidth: .infinity, alignment: usesRow ? .leading : .center)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

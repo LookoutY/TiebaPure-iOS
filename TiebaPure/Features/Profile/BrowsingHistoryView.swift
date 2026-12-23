@@ -195,12 +195,14 @@ struct BrowsingHistoryView: View {
                     }
                     .tag(entry.threadID)
                     .contentShape(Rectangle())
+                    .readerListCard()
                     .accessibilityIdentifier("browsing-history-row-\(entry.threadID)")
                     .accessibilityHint(isEditing ? "选择或取消选择" : "打开该帖子")
                 }
                 .onDelete(perform: deleteEntries)
             }
             .listStyle(.plain)
+            .scrollContentBackground(.hidden)
             .accessibilityIdentifier("browsing-history-list")
         }
     }
@@ -224,10 +226,10 @@ struct BrowsingHistoryView: View {
             }
         }
         .pickerStyle(.segmented)
-        .frame(maxWidth: 360)
+        .padding(.horizontal, TiebaPureTheme.Spacing.xs)
         .frame(minHeight: 44)
-        .padding(.horizontal, TiebaPureTheme.Spacing.md)
-        .padding(.vertical, TiebaPureTheme.Spacing.xs)
+        .readerCardSurface()
+        .readerCardMargins(vertical: TiebaPureTheme.Spacing.xxs)
         .accessibilityIdentifier("browsing-history-date-filter")
     }
 
@@ -252,12 +254,10 @@ struct BrowsingHistoryView: View {
                 .accessibilityLabel("删除选中的浏览历史")
                 .accessibilityIdentifier("browsing-history-delete-selected")
             }
-            .frame(minHeight: 50)
+            .frame(minHeight: 48)
             .padding(.horizontal, TiebaPureTheme.Spacing.md)
-            .background(.bar)
-            .overlay(alignment: .top) {
-                Divider()
-            }
+            .readerCardSurface()
+            .readerDock()
         }
     }
 
@@ -454,12 +454,10 @@ private struct BrowsingHistoryRow: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: TiebaPureTheme.Spacing.sm) {
-            VStack(alignment: .leading, spacing: TiebaPureTheme.Spacing.xs) {
+            VStack(alignment: .leading, spacing: TiebaPureTheme.Spacing.xxs) {
                 Text(entry.title)
-                    .font(.body.weight(.semibold))
+                    .readerListTitle()
                     .foregroundStyle(.primary)
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
 
                 MetadataLine(metadataItems, systemImage: "clock")
             }

@@ -211,6 +211,7 @@ struct VideoPlayerView: View {
             }
         }
         .aspectRatio(inlineAspectRatio, contentMode: .fit)
+        .frame(maxWidth: InlineImageLayoutPolicy.maximumWidth(aspectRatio: inlineAspectRatio))
         .clipShape(RoundedRectangle(cornerRadius: TiebaPureTheme.Radius.media, style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: TiebaPureTheme.Radius.media, style: .continuous))
     }

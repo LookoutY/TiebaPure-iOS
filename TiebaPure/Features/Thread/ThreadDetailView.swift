@@ -8,6 +8,7 @@ struct ThreadDetailView: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.readingPreferences) private var readingPreferences
+    @Environment(\.readerUsesVerticalBar) private var readerUsesVerticalBar
     private let localThreadLibraryStore = LocalThreadLibraryStore.shared
     @ObservedObject private var savedThreadStore = SavedThreadStore.shared
     @ObservedObject private var blocklistStore = BlocklistStore.shared
@@ -46,6 +47,7 @@ struct ThreadDetailView: View {
     @State private var userResolutionError: String?
     @State private var isSearchActive = false
     @State private var isStandaloneSearchPresented = false
+    @State private var hasNarrowColumn = false
     @State private var didCopyLink = false
     @State private var pendingInitialPostID: UInt64?
     @State private var pendingInitialDestination: ThreadDetailInitialDestination?
@@ -174,6 +176,11 @@ struct ThreadDetailView: View {
             }
             .navigationTitle(threadNavigationTitle)
             .navigationBarTitleDisplayMode(.inline)
+            .onGeometryChange(for: Bool.self) { proxy in
+                proxy.size.width < 350
+            } action: { isNarrow in
+                hasNarrowColumn = isNarrow
+            }
             .toolbar { navigationToolbar }
     }
 
@@ -339,7 +346,7 @@ struct ThreadDetailView: View {
                       event.threadID == threadID else { return }
                 hasUnconfirmedOwnThreadDeletion = event.outcome == .needsRefresh
             }
-            .toolbar(.hidden, for: .tabBar)
+            .toolbar(readerUsesVerticalBar ? .visible : .hidden, for: .tabBar)
             .onAppear(perform: handleAppear)
             .onDisappear(perform: handleDisappear)
     }
@@ -536,14 +543,13 @@ struct ThreadDetailView: View {
 
     private var loadedPostContent: some View {
         refreshablePostScrollView {
-            LazyVStack(spacing: 0) {
+            ReaderCardStack {
                 mainPostContent
                 replySection
                 Color.clear
                     .frame(height: 32)
                     .accessibilityHidden(true)
             }
-            .readableWidth()
         }
         .background(TiebaPureTheme.ColorToken.readerGroupedBackground)
     }
@@ -551,7 +557,7 @@ struct ThreadDetailView: View {
     @ViewBuilder
     private var mainPostContent: some View {
         if let mainPost {
-            VStack(spacing: 0) {
+            VStack(spacing: ReaderCardLayout.spacing) {
                 if threadPage?.mainPostIsSummaryFallback == true {
                     Label("主楼完整内容暂不可用，以下为首页摘要。", systemImage: "info.circle")
                         .font(.footnote)
@@ -559,7 +565,7 @@ struct ThreadDetailView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, TiebaPureTheme.Spacing.md)
                         .padding(.vertical, TiebaPureTheme.Spacing.sm)
-                        .background(TiebaPureTheme.ColorToken.readerGroupedBackground)
+                        .readerCardSurface()
                         .accessibilityIdentifier("thread-main-summary-fallback-notice")
                 }
                 PostRowView(
@@ -578,7 +584,6 @@ struct ThreadDetailView: View {
                         : nil
                 )
                 .equatable()
-                .padding(.bottom, TiebaPureTheme.Spacing.xs)
                 .threadPreciseScrollAnchor(
                     post: mainPost,
                     isEnabled: preciseScrollSession?.postID == mainPost.id
@@ -634,7 +639,7 @@ struct ThreadDetailView: View {
                 action: hasMore ? requestLoadMore : nil
             )
             .frame(maxWidth: .infinity)
-            .background(Color(uiColor: .systemBackground))
+            .readerCardSurface()
         } else {
             ForEach(Array(visibleReplyPosts.enumerated()), id: \.element.id) { index, post in
                 PostRowView(
@@ -728,6 +733,12 @@ struct ThreadDetailView: View {
         )
     }
 
+    // In a narrow horizontal bar three trailing buttons can displace the
+    // forum link completely. The vertical bar has its own space on the edge.
+    private var searchInOverflow: Bool {
+        hasNarrowColumn && !readerUsesVerticalBar
+    }
+
     @ToolbarContentBuilder
     private var navigationToolbar: some ToolbarContent {
         ToolbarItem(placement: .principal) {
@@ -735,7 +746,9 @@ struct ThreadDetailView: View {
         }
         ToolbarItemGroup(placement: .topBarTrailing) {
             favoriteToolbarButton
-            searchToolbarButton
+            if !searchInOverflow {
+                searchToolbarButton
+            }
             moreToolbarMenu
         }
     }
@@ -751,6 +764,9 @@ struct ThreadDetailView: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(forum.displayName.isEmpty ? forum.name : forum.displayName)
+            .accessibilityHint("进入贴吧")
+            .accessibilityIdentifier("thread-forum-button")
         } else {
             ForumToolbarTitle(forum: nil)
         }
@@ -758,10 +774,9 @@ struct ThreadDetailView: View {
 
     private var favoriteToolbarButton: some View {
         Button(action: toggleCollection) {
-            Image(systemName: isCollected ? "star.fill" : "star")
+            Label(isCollected ? "取消收藏帖子" : "收藏帖子", systemImage: isCollected ? "star.fill" : "star")
         }
         .disabled(threadPage == nil || isUpdatingCollection || (mainPost?.id ?? 0) == 0)
-        .accessibilityLabel(isCollected ? "取消收藏帖子" : "收藏帖子")
         .accessibilityValue(isCollected ? "已收藏" : "未收藏")
         .accessibilityHint(favoriteAccessibilityHint)
         .accessibilityIdentifier("thread-favorite-button")
@@ -777,13 +792,15 @@ struct ThreadDetailView: View {
 
     private var searchToolbarButton: some View {
         Button(action: openThreadSearch) {
-            Image(systemName: "magnifyingglass")
+            Label("搜索本吧", systemImage: "magnifyingglass")
         }
-        .accessibilityLabel("搜索本吧")
     }
 
     private var moreToolbarMenu: some View {
         Menu {
+            if searchInOverflow {
+                searchToolbarButton
+            }
             Button(action: requestMenuRefresh) {
                 Label("刷新", systemImage: "arrow.clockwise")
             }
@@ -827,7 +844,7 @@ struct ThreadDetailView: View {
                 ProgressView()
                     .controlSize(.small)
             } else {
-                Image(systemName: "ellipsis")
+                Label("更多", systemImage: "ellipsis")
             }
         }
         .disabled(isDeletingOwnThread)
@@ -2540,15 +2557,21 @@ private struct ForumToolbarTitle: View {
     let forum: Forum?
 
     var body: some View {
-        HStack(spacing: TiebaPureTheme.Spacing.xs) {
+        Group {
             if let forum {
-                AvatarView(url: forum.avatarURL, title: forum.displayName, size: 24)
-                Text(forum.displayName.isEmpty ? forum.name : forum.displayName)
-                    .font(.headline)
-                    .lineLimit(1)
-                Image(systemName: "chevron.right")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                let name = forum.displayName.isEmpty ? forum.name : forum.displayName
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: TiebaPureTheme.Spacing.xxs) {
+                        AvatarView(url: forum.avatarURL, title: name, size: 24)
+                        Text(name).font(.headline).lineLimit(1)
+                        Image(systemName: "chevron.right")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                    }
+                    Text(name)
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(1)
+                }
             } else {
                 Text("帖子")
                     .font(.headline)
@@ -2566,6 +2589,7 @@ private struct ForumToolbarTitle: View {
 private struct ReplyControlBar: View {
     @Environment(\.readingPreferences) private var readingPreferences
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.readerCardLayout) private var cardLayout
 
     let seeLz: Bool
     let sortType: ThreadReplySort
@@ -2574,19 +2598,19 @@ private struct ReplyControlBar: View {
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: TiebaPureTheme.Spacing.sm) {
+            HStack(spacing: 0) {
                 filterControls
-                Spacer(minLength: TiebaPureTheme.Spacing.sm)
+                Spacer(minLength: TiebaPureTheme.Spacing.xxs)
                 sortControls
             }
-            VStack(alignment: .leading, spacing: TiebaPureTheme.Spacing.xs) {
+            VStack(alignment: .leading, spacing: TiebaPureTheme.Spacing.xxs) {
                 filterControls
                 sortControls
             }
         }
-        .padding(.horizontal, TiebaPureTheme.Spacing.md)
-        .frame(minHeight: controlHeight, alignment: .center)
-        .background(.regularMaterial)
+        .padding(.horizontal, cardLayout == .split ? 6 : TiebaPureTheme.Spacing.sm)
+        .frame(maxWidth: .infinity, minHeight: controlHeight, alignment: .leading)
+        .readerCardSurface()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("thread-reply-control-bar")
     }
@@ -2600,7 +2624,7 @@ private struct ReplyControlBar: View {
 
     private var filterControls: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: TiebaPureTheme.Spacing.md) {
+            HStack(spacing: TiebaPureTheme.Spacing.xs) {
                 filterButton(title: "全部回复", isSelected: seeLz == false) {
                     onSeeLzChange(false)
                 }
@@ -2632,6 +2656,7 @@ private struct ReplyControlBar: View {
             .background(
                 Capsule(style: .continuous)
                     .fill(TiebaPureTheme.ColorToken.readerGroupedBackground)
+                    .padding(.vertical, 3)
             )
             VStack(alignment: .leading, spacing: TiebaPureTheme.Spacing.xxs) {
                 ForEach(ThreadReplySort.allCases) { item in
@@ -2659,12 +2684,13 @@ private struct ReplyControlBar: View {
                 .foregroundStyle(sortType == item ? Color.primary : Color.secondary)
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: false)
-                .frame(minWidth: 48, minHeight: controlHeight, alignment: .center)
+                .frame(minWidth: 44, minHeight: controlHeight, alignment: .center)
                 .offset(y: ReplyControlBarLayout.opticalTextOffset)
                 .background(
                     Capsule(style: .continuous)
-                        .fill(sortType == item ? Color(uiColor: .systemBackground) : Color.clear)
-                        .padding(3)
+                        .fill(sortType == item ? TiebaPureTheme.ColorToken.readerSecondarySurface : Color.clear)
+                        .padding(.horizontal, 3)
+                        .padding(.vertical, 6)
                 )
         }
         .buttonStyle(.plain)
@@ -2679,7 +2705,7 @@ private struct ReplyControlBar: View {
         Button(action: action) {
             Text(title)
                 .font(Font(ReplyControlBarTypography.font(
-                    textStyle: .body,
+                    textStyle: .callout,
                     isEmphasized: isSelected,
                     readerFontSize: readingPreferences.fontSize,
                     dynamicTypeSize: dynamicTypeSize
@@ -2834,20 +2860,8 @@ private struct SubpostListSheet: View {
                     }
                 } else {
                     ScrollView {
-                        LazyVStack(spacing: 0) {
-                            GeometryReader { proxy in
-                                Color.clear.preference(
-                                    key: SubpostSheetScrollTopPreferenceKey.self,
-                                    value: Optional(proxy.frame(
-                                        in: .named(SubpostSheetScrollCoordinateSpace.name)
-                                    ).minY)
-                                )
-                            }
-                            .frame(height: 0)
-                            .accessibilityHidden(true)
-
+                        ReaderCardStack {
                             ReaderCard(
-                                showsDivider: false,
                                 contentBottomPadding: ThreadPostMetadataPlacement.standaloneReply.cardBottomPadding
                             ) {
                                 VStack(alignment: .leading, spacing: ThreadReplyLayout.headerContentSpacing) {
@@ -2895,8 +2909,6 @@ private struct SubpostListSheet: View {
                                     .padding(.leading, ThreadReplyLayout.bodyLeadingInset)
                                 }
                             }
-
-                            SubpostSectionSeparator()
 
                             ForEach(Array(subposts.enumerated()), id: \.element.id) { index, subpost in
                                 SubpostRowView(
@@ -2950,7 +2962,16 @@ private struct SubpostListSheet: View {
                                 .frame(height: 24)
                                 .accessibilityHidden(true)
                         }
-                        .readableWidth()
+                        // Measure the stack itself so the scroll probe never
+                        // consumes a card gap or disappears with a lazy row.
+                        .background {
+                            GeometryReader { proxy in
+                                Color.clear.preference(
+                                    key: SubpostSheetScrollTopPreferenceKey.self,
+                                    value: proxy.frame(in: .named(SubpostSheetScrollCoordinateSpace.name)).minY
+                                )
+                            }
+                        }
                     }
                     .coordinateSpace(name: SubpostSheetScrollCoordinateSpace.name)
                     .subpostSheetLegacyScrollTelemetry()
@@ -3049,7 +3070,7 @@ private struct SubpostListSheet: View {
                 pendingSubmissionRouteID = nil
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color(uiColor: .systemBackground))
+            .background(TiebaPureTheme.ColorToken.readerGroupedBackground)
         }
     }
 
@@ -3345,26 +3366,6 @@ private struct SubpostListSheet: View {
         likeTasks.values.forEach { $0.cancel() }
         likeTasks.removeAll()
         updatingLikeIDs.removeAll()
-    }
-}
-
-enum SubpostDetailSectionLayout {
-    static let separatorHeight: CGFloat = TiebaPureTheme.Spacing.sm
-}
-
-private struct SubpostSectionSeparator: View {
-    var body: some View {
-        ZStack {
-            TiebaPureTheme.ColorToken.readerSectionBand
-
-            VStack(spacing: 0) {
-                Divider()
-                Spacer(minLength: 0)
-                Divider()
-            }
-        }
-        .frame(height: SubpostDetailSectionLayout.separatorHeight)
-        .accessibilityHidden(true)
     }
 }
 

@@ -261,6 +261,7 @@ struct ThreadFavoritesView: View {
                 }
                 .tag(favorite.threadID)
                 .contentShape(Rectangle())
+                .readerListCard()
                 .accessibilityIdentifier("thread-favorite-row-\(favorite.threadID)")
                 .accessibilityHint(isEditing ? "选择或取消选择" : "打开收藏的帖子")
                 .onAppear {
@@ -276,6 +277,7 @@ struct ThreadFavoritesView: View {
             listFooter
         }
         .listStyle(.plain)
+        .scrollContentBackground(.hidden)
         .refreshable {
             libraryStore.reload()
             await reload()
@@ -326,10 +328,10 @@ struct ThreadFavoritesView: View {
             }
         }
         .pickerStyle(.segmented)
-        .frame(maxWidth: 360)
+        .padding(.horizontal, TiebaPureTheme.Spacing.xs)
         .frame(minHeight: 44)
-        .padding(.horizontal, TiebaPureTheme.Spacing.md)
-        .padding(.vertical, TiebaPureTheme.Spacing.xs)
+        .readerCardSurface()
+        .readerCardMargins(vertical: TiebaPureTheme.Spacing.xxs)
         .accessibilityIdentifier("thread-favorites-progress-filter")
     }
 
@@ -354,12 +356,10 @@ struct ThreadFavoritesView: View {
                 .accessibilityLabel("取消收藏选中的帖子")
                 .accessibilityIdentifier("thread-favorites-delete-selected")
             }
-            .frame(minHeight: 50)
+            .frame(minHeight: 48)
             .padding(.horizontal, TiebaPureTheme.Spacing.md)
-            .background(.bar)
-            .overlay(alignment: .top) {
-                Divider()
-            }
+            .readerCardSurface()
+            .readerDock()
         }
     }
 
@@ -693,12 +693,10 @@ private struct ThreadFavoriteRow: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: TiebaPureTheme.Spacing.sm) {
-            VStack(alignment: .leading, spacing: TiebaPureTheme.Spacing.xs) {
+            VStack(alignment: .leading, spacing: TiebaPureTheme.Spacing.xxs) {
                 Text(favorite.title)
-                    .font(.body.weight(.semibold))
+                    .readerListTitle()
                     .foregroundStyle(.primary)
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
 
                 MetadataLine(metadataItems, systemImage: "star")
             }

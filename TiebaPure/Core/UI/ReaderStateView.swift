@@ -23,7 +23,7 @@ struct InlineLoadErrorView: View {
         .padding(.horizontal, TiebaPureTheme.Spacing.md)
         .padding(.vertical, TiebaPureTheme.Spacing.xs)
         .frame(maxWidth: .infinity)
-        .background(TiebaPureTheme.ColorToken.readerSecondarySurface)
+        .readerCardSurface()
         .accessibilityElement(children: .contain)
         .onAppear {
             UIAccessibility.post(notification: .announcement, argument: message)

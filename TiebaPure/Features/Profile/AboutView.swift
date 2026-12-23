@@ -46,6 +46,7 @@ struct AboutView: View {
                 }
             }
         }
+        .readerSettingsSurface()
         .navigationTitle("关于 TiebaPure")
         .navigationBarTitleDisplayMode(.inline)
         .fullScreenInteractiveNavigationPop()

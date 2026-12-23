@@ -23,6 +23,28 @@ final class HomeNavigationTests: XCTestCase {
     }
 
     @MainActor
+    func testModernTabBarReselectsHomeOnlyWhenAlreadySelected() throws {
+        guard #available(iOS 18.0, *) else { throw XCTSkip("UITab requires iOS 18.") }
+        let home = UITab(title: "首页", image: nil, identifier: "home") { _ in UIViewController() }
+        let forums = UITab(title: "进吧", image: nil, identifier: "forums") { _ in UIViewController() }
+        let tabBar = UITabBarController(tabs: [home, forums])
+        let nativeDelegate = RecordingTabDelegate()
+        tabBar.delegate = nativeDelegate
+        var reselectCount = 0
+        let observer = TabSelectionObserver.Coordinator { reselectCount += 1 }
+        observer.attach(to: tabBar)
+
+        tabBar.selectedTab = forums
+        XCTAssertTrue(observer.tabBarController(tabBar, shouldSelectTab: home))
+        tabBar.selectedTab = home
+        XCTAssertFalse(observer.tabBarController(tabBar, shouldSelectTab: home))
+        nativeDelegate.permitsSelection = false
+        XCTAssertFalse(observer.tabBarController(tabBar, shouldSelectTab: forums))
+        XCTAssertEqual(reselectCount, 1)
+        XCTAssertEqual(nativeDelegate.selectionCount, 2)
+    }
+
+    @MainActor
     func testSwitchingTabsPreservesNativeSelectionAndVeto() {
         let tabBar = UITabBarController()
         let home = UIViewController()
@@ -132,6 +154,12 @@ private final class RecordingTabDelegate: NSObject, UITabBarControllerDelegate {
     var permitsSelection = true
     var selectionCount = 0
     var lastSelectedController: UIViewController?
+
+    @available(iOS 18.0, *)
+    func tabBarController(_ tabBarController: UITabBarController, shouldSelectTab tab: UITab) -> Bool {
+        selectionCount += 1
+        return permitsSelection
+    }
 
     func tabBarController(_ tabBarController: UITabBarController, shouldSelect viewController: UIViewController) -> Bool {
         selectionCount += 1

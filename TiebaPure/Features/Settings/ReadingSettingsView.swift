@@ -147,7 +147,9 @@ struct ReadingSettingsView: View {
                 .accessibilityIdentifier("reading-settings-reset")
             }
         }
+        .readerSettingsSurface()
         .navigationTitle("阅读设置")
+        .navigationBarTitleDisplayMode(.inline)
         .fullScreenInteractiveNavigationPop()
         .fileImporter(
             isPresented: $showsFontImporter,

@@ -76,8 +76,17 @@ final class TallImageLayoutTests: XCTestCase {
     func testTallImageHeightIsCappedByWidthAndAbsoluteLimit() {
         let image = ImageContent(thumbnailURL: nil, originalURL: nil, width: 100, height: 1_000, showOriginalButton: true)
 
-        XCTAssertEqual(InlineImageLayoutPolicy.height(containerWidth: 320, image: image), 480)
-        XCTAssertEqual(InlineImageLayoutPolicy.height(containerWidth: 1_000, image: image), 600)
+        XCTAssertEqual(InlineImageLayoutPolicy.height(containerWidth: 240, image: image), 300)
+        XCTAssertEqual(InlineImageLayoutPolicy.height(containerWidth: 320, image: image), 360)
+        XCTAssertEqual(InlineImageLayoutPolicy.height(containerWidth: 1_000, image: image), 360)
         XCTAssertTrue(InlineImageLayoutPolicy.isTall(image))
+    }
+
+    func testInlineMediaBoundsKeepOrdinaryImagesProportional() {
+        let photo = ImageContent(thumbnailURL: nil, originalURL: nil, width: 800, height: 600, showOriginalButton: false)
+        XCTAssertEqual(InlineImageLayoutPolicy.height(containerWidth: 320, image: photo), 240)
+        XCTAssertEqual(InlineImageLayoutPolicy.height(containerWidth: 680, image: photo), 360)
+        XCTAssertEqual(InlineImageLayoutPolicy.height(containerWidth: 0, image: photo), 0)
+        XCTAssertFalse(InlineImageLayoutPolicy.isTall(photo))
     }
 }

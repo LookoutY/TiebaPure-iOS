@@ -56,7 +56,7 @@ struct ForumListView: View {
                     }
                 } else {
                     ScrollView {
-                        LazyVStack(spacing: 0) {
+                        ReaderCardStack {
                             ForEach(visibleForums) { forum in
                                 Button {
                                     openForum(forum)
@@ -76,7 +76,6 @@ struct ForumListView: View {
                                 }
                             }
                         }
-                        .readableWidth()
                     }
                     .accessibilityIdentifier("followed-forum-list")
                     .shortPullRefresh(
@@ -173,13 +172,10 @@ struct ForumListView: View {
         .frame(minHeight: 44)
         .padding(.leading, TiebaPureTheme.Spacing.sm)
         .padding(.trailing, searchText.isEmpty ? TiebaPureTheme.Spacing.sm : 0)
-        .background(
-            TiebaPureTheme.ColorToken.readerSecondarySurface,
-            in: RoundedRectangle(cornerRadius: TiebaPureTheme.Radius.card)
-        )
-        .padding(.horizontal, TiebaPureTheme.Spacing.md)
-        .padding(.vertical, TiebaPureTheme.Spacing.xs)
-        .background(TiebaPureTheme.ColorToken.readerGroupedBackground)
+        .readerCardSurface()
+        .padding(.horizontal, ReaderCardLayout.standard.margin)
+        .padding(.top, ReaderCardLayout.spacing)
+        .readableWidth()
     }
 
     private var selectedForumIsActive: Binding<Bool> {

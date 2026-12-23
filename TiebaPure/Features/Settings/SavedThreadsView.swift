@@ -58,6 +58,7 @@ struct SavedThreadsView: View {
                             } label: {
                                 SavedThreadRow(snapshot: snapshot)
                             }
+                            .readerListCard()
                             .accessibilityIdentifier("saved-thread-\(snapshot.id)")
                             .swipeActions(edge: .trailing) {
                                 Button("删除", role: .destructive) {
@@ -69,9 +70,11 @@ struct SavedThreadsView: View {
                         Text("共占用 \(formattedStorageByteCount)，最多保存\(SavedThreadPolicy.maximumSavedThreads)个帖子。完整媒体保存会在无网络时直接读取本机文件。")
                     }
                 }
-                .listStyle(.insetGrouped)
+                .listStyle(.plain)
+                .scrollContentBackground(.hidden)
             }
         }
+        .background(TiebaPureTheme.ColorToken.readerGroupedBackground)
         .navigationTitle("本地保存的帖子")
         .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $searchText, prompt: "搜索标题、作者或贴吧")
@@ -361,10 +364,9 @@ private struct SavedThreadRow: View {
     let snapshot: SavedThreadSnapshot
 
     var body: some View {
-        VStack(alignment: .leading, spacing: TiebaPureTheme.Spacing.xs) {
+        VStack(alignment: .leading, spacing: TiebaPureTheme.Spacing.xxs) {
             Text(snapshot.thread.title.isEmpty ? snapshot.thread.textPreview : snapshot.thread.title)
-                .font(.body.weight(.semibold))
-                .lineLimit(2)
+                .readerListTitle()
             Text("\(snapshot.forum.displayName) · \(snapshot.thread.author.displayNameResolved)")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
@@ -407,16 +409,17 @@ struct SavedThreadDetailView: View {
 
     var body: some View {
         ScrollView {
-            LazyVStack(spacing: 0) {
+            ReaderCardStack {
                 Label(savedStatusText, systemImage: "internaldrive")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, TiebaPureTheme.Spacing.md)
-                .padding(.vertical, TiebaPureTheme.Spacing.sm)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, TiebaPureTheme.Spacing.md)
+                    .padding(.vertical, TiebaPureTheme.Spacing.sm)
+                    .readerCardSurface()
 
                 ForEach(snapshot.posts) { savedPost in
-                    VStack(spacing: 0) {
+                    VStack(spacing: ReaderCardLayout.spacing) {
                         PostRowView(
                             post: savedPost.displayPost,
                             threadTitle: savedPost.post.floor == 1 ? snapshot.thread.title : nil,
@@ -437,6 +440,7 @@ struct SavedThreadDetailView: View {
                                 .foregroundStyle(TiebaPureTheme.ColorToken.primaryAccent)
                                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                                 .padding(.horizontal, TiebaPureTheme.Spacing.md)
+                                .readerCardSurface()
                             }
                             .buttonStyle(.plain)
                             .accessibilityIdentifier("saved-thread-subposts-\(savedPost.id)")
@@ -444,7 +448,6 @@ struct SavedThreadDetailView: View {
                     }
                 }
             }
-            .readableWidth()
         }
         .background(TiebaPureTheme.ColorToken.readerGroupedBackground)
         .environment(\.readingPreferences, offlineReadingPreferences)
@@ -729,12 +732,11 @@ private struct SavedSubpostsView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                LazyVStack(spacing: 0) {
+                ReaderCardStack {
                     ForEach(subposts) { subpost in
                         SavedSubpostRow(subpost: subpost, threadAuthorID: threadAuthorID)
                     }
                 }
-                .readableWidth()
             }
             .background(TiebaPureTheme.ColorToken.readerGroupedBackground)
             .navigationTitle(SubpostSheetTitle.text(floor: post.floor, count: subposts.count))
