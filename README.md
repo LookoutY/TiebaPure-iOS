@@ -57,7 +57,7 @@
 
 ## 下载
 
-本仓库提供 1.5.2 源码，不附带 IPA。[上游 Releases](https://github.com/infinityf4p/TiebaPure-iOS/releases/latest) 提供上游版本的 **未签名** IPA，并不包含本衍生版本；安装前需要使用自己的证书签名。
+1.5.2 的 **未签名** IPA 不进入源码提交，发布时作为本仓库 [`v1.5.2` Release](https://github.com/LookoutY/TiebaPure-iOS/releases/tag/v1.5.2) 的附件提供。安装前需要使用自己的证书签名。[上游 Releases](https://github.com/infinityf4p/TiebaPure-iOS/releases/latest) 不包含本衍生版本。
 
 ## 构建
 
