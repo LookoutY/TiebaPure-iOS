@@ -299,6 +299,7 @@ private struct MainTabView: View {
                 legacyTabView
             }
         }
+        .readerViewport(onPhone: UIDevice.current.userInterfaceIdiom == .phone)
         .background(
             TabSelectionObserver {
                 homeRefreshToken += 1

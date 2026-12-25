@@ -1,12 +1,13 @@
 # TiebaPure-iOS 开发交接
 
-这份文档面向后续接手的开发者或 agent。当前交付为 **TiebaPure 1.5.5（Build 65）**，最低部署版本为 **iOS 16.4**。
+这份文档面向后续接手的开发者或 agent。当前交付为 **TiebaPure 1.5.7（Build 67）**，最低部署版本为 **iOS 16.4**。
 
 本交付基于上游 [infinityf4p/TiebaPure-iOS](https://github.com/infinityf4p/TiebaPure-iOS) 的 [5a87225（v1.4.15）](https://github.com/infinityf4p/TiebaPure-iOS/commit/5a87225190d6a79b1e3ad3b7d846edd407d416c7)，是按 [GPL-3.0-only](../LICENSE) 分发的衍生版本。用 `git diff 5a87225` 可以查看本工作树相对上游的修改。仅克隆上游不会得到下列改动；仅克隆衍生仓库也不会得到尚未推送的本地修改。
 
 ## 交付与改动
 
-- 1.5.5 未签名 IPA 可从衍生仓库的 [`v1.5.5` Release](https://github.com/LookoutY/TiebaPure-iOS/releases/tag/v1.5.5) 下载，本地对应 `build/TiebaPure-1.5.5-65-unsigned.ipa`。SHA-256：`d824f7778fed2704eb53ea0db8c6a8dade729988479ef61d1d57950d44503a17`。安装前需要签名；`build/` 不随源码分发。
+- 1.5.7 未签名 IPA 可从 [`v1.5.7` Release](https://github.com/LookoutY/TiebaPure-iOS/releases/tag/v1.5.7) 下载，本地对应 `build/TiebaPure-1.5.7-67-unsigned.ipa`。SHA-256：`73abf096616b3592371e83f643ebfa6136d497e5eceb7299e58e62b4d7029e8e`。安装前需要签名；`build/` 不随源码分发。
+- 已发布的 1.5.5 包仍可从 [`v1.5.5` Release](https://github.com/LookoutY/TiebaPure-iOS/releases/tag/v1.5.5) 下载。
 - 已发布的 1.5.2 包仍在衍生仓库的 [`v1.5.2` Release](https://github.com/LookoutY/TiebaPure-iOS/releases/tag/v1.5.2)，SHA-256：`85d5908215f9b6a467f27a8ff94377f4e5e3498c127f0fbd0e1fcfb1a6a09881`。
 - **1.5.0 / 60：** 用新版 SDK 适配 Duo 原生竖排导航；放宽双栏左列默认宽度，允许拖动分栏，切换尺寸保留当前帖子。修了 iOS 27 重选首页不刷新的问题；同时拉开深色页面与卡片的颜色层次，收紧排版和媒体预览尺寸。也拆分了吧内排序菜单的 SwiftUI 表达式，解决新编译器的类型检查超时。
 - **1.5.1 / 61：** 首页、进吧、吧内列表、主帖、楼层和楼中楼统一为有外边距的圆角卡片。个人帖子、搜索结果、消息、关注贴吧与离线阅读复用相同组件。进吧在辅助功能大字号下改用单列，吧名可以换行。
@@ -14,6 +15,8 @@
 - **1.5.3 / 63：** Duo 外屏的首页、吧内、搜索结果和帖子卡片延伸到系统竖排工具栏下方，正文和控件避开工具栏。Duo 外屏、iPhone 17e 和 iPad mini 的 10 项 UI 测试通过；未验证真机开合。
 - **1.5.4 / 64：** 正文、摘要和媒体使用卡片新增的宽度，可滚到系统工具栏下方；只有点赞、菜单、回帖和筛选等操作行保留工具栏避让。
 - **1.5.5 / 65：** 重排「进吧」页的打开贴吧、最近浏览和关注贴吧。吧标统一为圆角方形，缺图时显示吧名首字；最近浏览默认预览 4 条，展开可看全部，管理界面为单列。打开贴吧、删除记录和签到沿用原有行为。
+- **1.5.6 / 66：** Duo 内屏竖屏单栏、横屏双栏，旋转时保留当前帖子。调整双栏分隔线时显示实际左栏占比，停止后自动收起。
+- **1.5.7 / 67：** 修复首页和帖子打开多图预览时当前页向左偏移、露出下一张。多图按全屏边界分页，底部操作仍遵循系统安全区。
 
 ## 从哪里开始改
 
@@ -23,10 +26,11 @@
 - 原生 `List` 需要 `selection`、`onDelete` 或 `swipeActions` 时，用 `readerListCard()`，保留原列表。原生 `Form` 用 `readerSettingsSurface()`。可编辑输入面用 `readerFieldSurface(isFocused:)`；底部固定操作用 `readerDock()`，让正文与底部卡片对齐，同时尊重键盘、Home Indicator 和右栏安全区。
 - [ForumThreadRow（在 ForumThreadsView.swift）](../TiebaPure/Features/Forum/ForumThreadsView.swift) 由首页、吧内、搜索和个人主页共用，`Presentation` 主要决定行首显示吧名还是作者。主帖和楼层走 [PostRowView](../TiebaPure/Features/Thread/PostRowView.swift)，楼中楼展开与阅读位置定位在 [ThreadDetailView](../TiebaPure/Features/Thread/ThreadDetailView.swift)，本地快照在 [SavedThreadsView](../TiebaPure/Features/Settings/SavedThreadsView.swift)。
 - 正文、摘要和楼中楼的字号／行距规则在 [ReadingPreferences.swift](../TiebaPure/Domain/Models/ReadingPreferences.swift)，文本组装与可选择正文在 [ContentBlockView.swift](../TiebaPure/Features/Thread/ContentBlockView.swift)。媒体大小从 [MediaGridView.swift](../TiebaPure/Core/UI/MediaGridView.swift) 的 `ForumFeedMediaLayoutPolicy`、[ImageViewer.swift](../TiebaPure/Features/Media/ImageViewer.swift) 的 `InlineImageLayoutPolicy` 和 [VideoPlayerView.swift](../TiebaPure/Features/Media/VideoPlayerView.swift) 入手。改尺寸后要验证点图、关闭全屏回到原缩略图、手动加载和节省流量模式；不要把缩略图与全屏原图的策略合并。
+- [ImageViewer.swift](../TiebaPure/Features/Media/ImageViewer.swift) 的 `FullScreenImagePager` 使用 `UIPageViewController`，使页面按全屏宽度对齐。SwiftUI 分页 `TabView` 会把 Duo 右侧安全区加进分页定位，即使外层已经铺满窗口；不要把这个内边距加回图片页。
 
 ### Duo、分栏和导航
 
-- [ReaderSplitLayout.swift](../TiebaPure/Core/UI/ReaderSplitLayout.swift) 使用原生 `NavigationSplitView`：按当前窗口尺寸和 size class 决定版式，不按型号硬编码。`ReaderSplitColumnWidthPolicy` 为系统分隔线提供 `min / ideal / max`；旁边的小拖柄只是视觉标识，不接管拖动。系统可能恢复旧栏宽，改宽度时要测「竖屏拖动 → 横屏」以及窄栏是否仍能进吧。
+- [ReaderSplitLayout.swift](../TiebaPure/Core/UI/ReaderSplitLayout.swift) 使用原生 `NavigationSplitView`。`readerLayoutSizeClass` 为首页、进吧和分栏提供同一个布局依据：手机按不含键盘影响的窗口比例识别竖屏并走单栏，iPad 继续使用实际 size class。`ReaderSplitColumnWidthPolicy` 提供系统栏宽范围；占比按实际左栏宽度除以分栏容器宽度，不接管系统拖动。
 - [HomeView.swift](../TiebaPure/Features/Home/HomeView.swift) 的 `HomeSplitDetailBridgePolicy` 和 [ForumHubView.swift](../TiebaPure/Features/ForumHub/ForumHubView.swift) 的 `ForumHubSplitDetailBridgePolicy` 负责在两种版式间迁移当前帖子路由。改跳转时一起测左栏点帖／搜索命中、右栏替换详情、缩窄后返回，以及普通手机的独立导航栈。
 - `readerVerticalBarEdges` 读取 iOS 27.1+ 的 `toolbarVerticalEdge`，用编译和运行时可用性检查回退到旧系统。系统仍负责 Duo 的竖排栏；`readerContentUnderVerticalBar()` 只让紧凑窗口的阅读滚动区延伸到这条边。标题、正文和媒体用常规卡片内边距。仅给操作行加 `readerCardControlsClearOfBar()` 或 `readerCardControlPadding(_:)`，不要给整张卡片设置工具栏避让。不改底部回复框、输入界面和双栏，打开「降低透明度」时也保留原布局。`ThreadDetailView.searchInOverflow` 会在窄的横排栏把「搜索本吧」移到「更多」，给当前贴吧入口留空间。[RootView.swift](../TiebaPure/App/RootView.swift) 的 `TabSelectionObserver` 同时承接旧 `UIViewController` 和现代 `UITab` 回调；在详情里点首页只返回列表，已在首页时再点才刷新。
 
@@ -85,7 +89,7 @@ tbxc "-DVTSimulatorSetLocation=$run/devices" \
 - 测编辑流程：`testEnablingPostingAndRepliesUsesReaderCards`、`testLoggedInUserCanAcknowledgeComposeRiskSaveDraftAndPublishThread`、`testLoggedInUserCanReplyToFloorAndReturnsToUpdatedSubpostList`、`testComposerPromptsForUnsavedChangesFromCancelAndSwipeDismissal`。
 - 测阅读布局：`testForumAndThreadCardsFollowHomeLayout`、`testDarkFeedSeparatesCardsAndBoundsMedia`、`testReaderVerticalBarFloatsOverFeedAndThreadOnCoverDisplay`、`testReaderDividerResizesWithoutLosingSelection`、`testReaderKeepsSelectionAtDuoDisplaySizes`。
 - 测进吧页：`testForumHubPreviewsRecentsWithoutHidingFollowedForums` 覆盖最近浏览的预览、展开、管理以及打开关注的贴吧；`testForumHubTitleStaysInsideNavigationBarWhileScrolling` 覆盖大字号、下拉刷新和返回列表顶部。
-- 测管理列表：`testBrowsingHistorySearchAndBatchDeleteManageVisibleRecords`、`testThreadFavoritesFilterBatchDeleteKeepsHiddenFavorites`；测媒体可选 `testTappingThreadImageStillOpensPreview`。测试发送的是合成内容，不需要真实账号。
+- 测管理列表：`testBrowsingHistorySearchAndBatchDeleteManageVisibleRecords`、`testThreadFavoritesFilterBatchDeleteKeepsHiddenFavorites`。测多图预览用 `testImageGalleryOpensCenteredWithoutShowingNextPhotoFromFeedAndThread`，在 Duo 外屏检查首页与帖子点开中间一张后的位置和边缘像素，再用 `testFullScreenImagePagingDoesNotConflictWithDismissGesture` 验证滑动和退出。测试发送的是合成内容，不需要真实账号。
 - 对照视觉时用 `attachScreenshot(named:)` 留下通过的界面；测试结束后用 `xcrun xcresulttool export attachments --path "$run/editor.xcresult" --output-path "$run/shots" --filter '*.png'` 导出。`editor.xcresult` 替换为本次测试的实际结果路径。
 
 ### 发行包
@@ -114,6 +118,6 @@ test ! -e "$out" &&
 
 ## 验证边界与下一轮优先项
 
-1. **先补 Duo 铰链实测。** 已验证 iOS 27.2 Duo 外屏的竖排栏、发帖/回帖及点击范围，并在 iPad 双栏和 Debug `UITEST_READER_RESIZE` 宿主中验证 466×678 ↔ 669×951 pt 的尺寸切换与选帖保留。当前 Duo 模拟器不支持测试中使用的铰链指令；等尺寸测试不等于验证了真实内屏开合。建议下一轮先在能控制铰链的模拟器或真机上补从帖子、搜索和打开键盘的编辑器出发的开合与横竖屏测试。
+1. **先补 Duo 铰链实测。** iOS 27.2 Duo 外屏验证原生竖排栏；Debug `UITEST_READER_RESIZE` 宿主在 iPad 上模拟 466×678、669×951 和 951×669 pt，验证单／双栏切换、选帖保留及拖动百分比。尺寸模拟不等于真实内屏开合；建议下一轮用支持开合的模拟器或真机补帖子、搜索和键盘打开时的旋转与开合。
 2. **继续保证旧系统和小尺寸。** 1.5.2 Release 归档零错误、零警告；抽查了 iPhone 18 Pro、iPhone 17e、Duo 外屏和 iPad mini。离线单元测试 833 项通过，另外 6 项真实账号相关测试跳过，并排除了匿名线上冒烟；没有跑完整 UI 矩阵、旧 iOS 真机验证或真实账号发送。iOS 16.4 的结论是部署目标与链接检查通过，不是设备实测。新增系统 API 记得留可用性检查。
 3. **先复现，再改共享层。** 从用户实际操作入口和 fixture 开始，先看现有 `ReaderCard` / `readerDock()` 能否覆盖，不要复制一套卡片样式。优先看是否在窄栏、大字号、键盘出现和深色模式下仍能点击、读完、返回，再决定是否改布局。滚动或刷新有问题时先看 [ShortPullRefresh.swift](../TiebaPure/Core/UI/ShortPullRefresh.swift)、`ThreadDetailView` 的滚动定位与 UI 测试动作；不要为了测试拖拽距离去改产品的刷新阈值。修复后补一个覆盖具体入口的测试，并记录哪些设备和路径是实际验证过的。

@@ -17,6 +17,7 @@ enum FixtureScenario: String {
     case largeLikeCount
     case subpostReference
     case imageGesture
+    case imagePaging
     case privateProfile
     case profileManagement
     case forumPinned
@@ -298,7 +299,11 @@ struct FixtureTiebaAPI: TiebaAPIService {
            scenario != .layoutPreview,
            usesVoicePlayback == false,
            scenario != .scrollPerformance || ["mixed", "production"].contains(scrollVariant) {
-            mainBlocks.append(.image(longImage))
+            if scenario == .imagePaging {
+                mainBlocks.append(contentsOf: Self.pagingFixtureImages.map { .image($0) })
+            } else {
+                mainBlocks.append(.image(longImage))
+            }
         }
         let fixtureMain = Post(
             id: 2001,
@@ -770,6 +775,10 @@ struct FixtureTiebaAPI: TiebaAPIService {
         switch scenario {
         case .imageGesture:
             return threadsWithSyntheticMediaURLs(Self.threads, pathPrefix: "home")
+        case .imagePaging:
+            var thread = Self.threads[0]
+            thread.blocks = [.text("相册分页布局夹具")] + Self.pagingFixtureImages.map { .image($0) }
+            return [thread]
         case .voicePlayback:
             var voiceThread = Self.threads[0]
             voiceThread.title = "语音播放确定性夹具"
@@ -813,6 +822,18 @@ struct FixtureTiebaAPI: TiebaAPIService {
             }
             return thread
         }
+    }
+
+    private static let pagingFixtureImages: [ImageContent] = (0..<3).map { index in
+        let isWide = index != 1
+        let name = "paging-\(index)-\(isWide ? "wide" : "tall")"
+        return ImageContent(
+            thumbnailURL: URL(string: "https://fixture-success.invalid/\(name)-thumbnail.png"),
+            originalURL: URL(string: "https://fixture-success.invalid/\(name)-original.png"),
+            width: isWide ? 960 : 320,
+            height: isWide ? 480 : 1_280,
+            showOriginalButton: false
+        )
     }
 
     static let account = Account(

@@ -52,6 +52,12 @@ private struct ReaderSplitListColumnKey: EnvironmentKey {
 }
 
 extension EnvironmentValues {
+    @Entry var readerPrefersSingleColumn = false
+
+    var readerLayoutSizeClass: UserInterfaceSizeClass? {
+        readerPrefersSingleColumn ? .compact : horizontalSizeClass
+    }
+
     var readerSplitOpenThread: ReaderSplitOpenThreadAction? {
         get { self[ReaderSplitOpenThreadKey.self] }
         set { self[ReaderSplitOpenThreadKey.self] = newValue }
@@ -78,8 +84,36 @@ extension EnvironmentValues {
 }
 
 extension View {
+    @ViewBuilder
+    func readerViewport(onPhone: Bool) -> some View {
+        if onPhone {
+            modifier(ReaderPhoneViewport())
+        } else {
+            self
+        }
+    }
+
     func readerContentUnderVerticalBar() -> some View {
         modifier(ReaderContentUnderVerticalBar())
+    }
+}
+
+private struct ReaderPhoneViewport: ViewModifier {
+    @State private var isLandscape = false
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.readerPrefersSingleColumn, !isLandscape)
+            .background {
+                // Measure past the keyboard without changing how the content avoids it.
+                Color.clear
+                    .onGeometryChange(for: Bool.self) { proxy in
+                        proxy.size.width > proxy.size.height
+                    } action: { isLandscape = $0 }
+                    .ignoresSafeArea(.keyboard, edges: .bottom)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
     }
 }
 
@@ -150,12 +184,10 @@ struct ReaderSplitDetailPlaceholder: View {
     }
 }
 
-/// Two-column reader layout for regular-width screens. The leading column
-/// hosts the tab's existing navigation stack; thread opens from lists inside
-/// it land in a shared detail column. Compact windows, including the Duo
-/// cover display, keep a single stack.
+/// The leading column hosts the tab's stack and opens threads in the shared
+/// detail column. Compact windows and phone portrait keep a single stack.
 struct ReaderSplitLayout<Route: Hashable, ListColumn: View, DetailRoot: View>: View {
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.readerLayoutSizeClass) private var layoutSizeClass
     @State private var columnVisibility: NavigationSplitViewVisibility = .doubleColumn
 
     let account: Account?
@@ -185,19 +217,29 @@ struct ReaderSplitLayout<Route: Hashable, ListColumn: View, DetailRoot: View>: V
     }
 
     var body: some View {
-        if horizontalSizeClass == .regular {
+        if layoutSizeClass == .regular {
             GeometryReader { geometry in
-                splitNavigation(widths: ReaderSplitColumnWidthPolicy(containerWidth: geometry.size.width))
+                splitNavigation(containerWidth: geometry.size.width)
             }
         } else {
             compactNavigation
         }
     }
 
-    private func splitNavigation(widths: ReaderSplitColumnWidthPolicy) -> some View {
-        NavigationSplitView(columnVisibility: $columnVisibility) {
+    private func splitNavigation(containerWidth: CGFloat) -> some View {
+        let widths = ReaderSplitColumnWidthPolicy(containerWidth: containerWidth)
+        return NavigationSplitView(columnVisibility: $columnVisibility) {
             splitListStack
-                .overlay(alignment: .trailing) { columnSeparator }
+                .overlay(alignment: .trailing) {
+                    if #available(iOS 26.0, *) {
+                        columnSeparator
+                            .frame(maxWidth: .infinity, alignment: .trailing)
+                            .modifier(ReaderSplitWidthFeedback(containerWidth: containerWidth))
+                            .allowsHitTesting(false)
+                    } else {
+                        columnSeparator
+                    }
+                }
                 .navigationSplitViewColumnWidth(
                     min: widths.minimumList,
                     ideal: widths.preferredList,
@@ -256,9 +298,7 @@ struct ReaderSplitLayout<Route: Hashable, ListColumn: View, DetailRoot: View>: V
         NavigationStack(path: $navigationPath) {
             listColumn()
         }
-        // A compact handler lets the parent keep ownership of a thread opened
-        // by a nested list. The same selection remains transferable when the
-        // horizontal size class changes between compact and regular.
+        // The parent owns nested thread opens so the selection can move between layouts.
         .environment(\.readerSplitOpenThread, compactOpenThreadAction)
     }
 
@@ -268,6 +308,51 @@ struct ReaderSplitLayout<Route: Hashable, ListColumn: View, DetailRoot: View>: V
 
     private var compactOpenThreadAction: ReaderSplitOpenThreadAction? {
         openThreadInCompact.map { ReaderSplitOpenThreadAction(open: $0) }
+    }
+}
+
+@available(iOS 26.0, *)
+private struct ReaderSplitWidthFeedback: ViewModifier {
+    private struct Widths: Equatable {
+        let list: CGFloat
+        let total: CGFloat
+
+        var fraction: Double { Double(list / total) }
+    }
+
+    let containerWidth: CGFloat
+    @State private var resize: Widths?
+
+    func body(content: Content) -> some View {
+        content
+            .overlay(alignment: .trailing) {
+                if let resize {
+                    Text("左栏 \(resize.fraction, format: .percent.precision(.fractionLength(0)))")
+                        .font(.caption.weight(.semibold).monospacedDigit())
+                        .padding(.horizontal, TiebaPureTheme.Spacing.xs)
+                        .padding(.vertical, TiebaPureTheme.Spacing.xxs)
+                        .background(.regularMaterial, in: Capsule())
+                        .padding(.trailing, TiebaPureTheme.Spacing.sm)
+                        .offset(y: -32)
+                        .accessibilityIdentifier("reader-list-width-percentage")
+                }
+            }
+            .onGeometryChange(for: Widths.self) { proxy in
+                Widths(list: proxy.size.width, total: containerWidth)
+            } action: { previous, current in
+                if previous.total != current.total {
+                    resize = nil
+                } else if previous.list > 0, current.list > 0, current.list < current.total,
+                          abs(previous.list - current.list) >= 0.5 {
+                    resize = current
+                }
+            }
+            .task(id: resize) {
+                guard resize != nil else { return }
+                try? await Task.sleep(for: .milliseconds(1_800))
+                guard !Task.isCancelled else { return }
+                resize = nil
+            }
     }
 }
 

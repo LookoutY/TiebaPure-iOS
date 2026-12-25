@@ -4662,6 +4662,54 @@ final class TiebaPureUITests: XCTestCase {
         )
     }
 
+    func testImageGalleryOpensCenteredWithoutShowingNextPhotoFromFeedAndThread() throws {
+        let app = launchApp(
+            scenario: "imagePaging",
+            additionalArguments: ["UITEST_FORCE_IMAGE_TRANSITIONS"],
+            disableAnimations: false
+        )
+        let feedImage = app.buttons["media-item-image-1001-2"]
+        XCTAssertTrue(waitForHittable(feedImage, expected: true, timeout: 8))
+        feedImage.tap()
+        try assertTallGalleryPageIsCentered(in: app, source: "feed")
+        dismissFullScreenImageBySingleTap(in: app)
+
+        openFirstThread(in: app)
+        let threadImages = app.buttons.matching(identifier: "thread-inline-image")
+        let tallThreadImage = threadImages.element(boundBy: 1)
+        XCTAssertTrue(revealBySwipingUp(tallThreadImage, in: app, maxSwipes: 3))
+        tallThreadImage.tap()
+        try assertTallGalleryPageIsCentered(in: app, source: "thread")
+        dismissFullScreenImageBySingleTap(in: app)
+        XCTAssertTrue(tallThreadImage.isHittable)
+    }
+
+    private func assertTallGalleryPageIsCentered(in app: XCUIApplication, source: String) throws {
+        let indicator = app.staticTexts["image-page-indicator"]
+        XCTAssertTrue(indicator.waitForExistence(timeout: 8))
+        XCTAssertEqual(indicator.label, "第2张，共3张")
+
+        let surface = app.images["full-screen-image-zoom-surface-1"]
+        XCTAssertTrue(surface.waitForExistence(timeout: 5))
+        let screen = app.frame
+        let pageFrame = surface.frame
+        attachScreenshot(named: "centered-gallery-\(source)")
+        XCTAssertEqual(pageFrame.minX, screen.minX, accuracy: 1, "\(source) 的相册页不能向左偏移：\(pageFrame)")
+        XCTAssertEqual(pageFrame.maxX, screen.maxX, accuracy: 1, "\(source) 的相册页必须撑满可视宽度")
+        XCTAssertEqual(pageFrame.midY, screen.midY, accuracy: 1, "\(source) 的相册页也应垂直居中")
+        let screenshot = XCUIScreen.main.screenshot().image
+        let center = try XCTUnwrap(screenshotRGB(
+            screenshot, atScreenPoint: CGPoint(x: screen.midX, y: screen.midY), screenFrame: screen
+        ))
+        XCTAssertGreaterThan(max(center.red, center.green, center.blue), 100, "中央必须显示当前图片")
+        for x in [screen.minX + 4, screen.maxX - 4] {
+            let edge = try XCTUnwrap(screenshotRGB(
+                screenshot, atScreenPoint: CGPoint(x: x, y: screen.midY), screenFrame: screen
+            ))
+            XCTAssertLessThanOrEqual(max(edge.red, edge.green, edge.blue), 8, "不能露出相邻的宽图")
+        }
+    }
+
     func testRemoteImageReplacesBitmapWhenReusableViewChangesURL() {
         let app = launchApp(additionalArguments: ["UITEST_REMOTE_IMAGE_REUSE"])
         let surface = app.descendants(matching: .any)["remote-image-reuse-surface"]
@@ -5973,6 +6021,8 @@ final class TiebaPureUITests: XCTestCase {
         }
         let app = launchApp(scenario: "layoutPreview", additionalArguments: ["UITEST_READER_RESIZE"])
         let resize = app.buttons["reader-resize"]
+        let rotate = app.buttons["reader-rotate"]
+        let viewport = app.descendants(matching: .any)["reader-test-viewport"]
         let row = threadRows(in: app).firstMatch
         let title = app.descendants(matching: .any)["thread-main-title"]
         XCTAssertTrue(row.waitForExistence(timeout: 15))
@@ -5981,22 +6031,34 @@ final class TiebaPureUITests: XCTestCase {
         let originalTitle = title.value as? String ?? title.label
         XCTAssertEqual(originalTitle, "确定性主帖：回复筛选与媒体布局")
         resize.tap()
+        XCTAssertTrue(title.waitForExistence(timeout: 8))
+        XCTAssertLessThan(viewport.frame.width, viewport.frame.height)
+        XCTAssertFalse(row.isHittable, "内屏竖屏即使是 regular 宽度，也只显示当前帖子")
+        XCTAssertEqual(title.value as? String ?? title.label, originalTitle)
+        attachScreenshot(named: "reader-inner-portrait")
+
+        rotate.tap()
         XCTAssertTrue(row.waitForExistence(timeout: 8))
         XCTAssertTrue(title.waitForExistence(timeout: 8))
         XCTAssertEqual(title.value as? String ?? title.label, originalTitle)
+        let splitWidth = viewport.frame.width
+        XCTAssertGreaterThan(splitWidth, viewport.frame.height)
         let list = app.scrollViews["home-feed-scroll-view"]
-        // UIKit may restore a previously dragged width. The default is tested
-        // separately; the live width must leave both columns readable.
-        XCTAssertGreaterThanOrEqual(list.frame.width, 280)
-        XCTAssertLessThanOrEqual(list.frame.width, 669 - 300)
+        XCTAssertGreaterThanOrEqual(list.frame.width, splitWidth * 0.35)
+        XCTAssertLessThanOrEqual(list.frame.width, splitWidth - 298)
         XCTAssertLessThan(row.frame.maxX, title.frame.minX)
         let forum = app.buttons["thread-forum-button"]
         XCTAssertTrue(forum.isHittable, "压窄详情栏时仍应能进入当前贴吧")
-        attachScreenshot(named: "reader-expanded-size")
+        attachScreenshot(named: "reader-inner-landscape")
         if #available(iOS 26.0, *) {
-            assertReaderDividerResizes(list: list, containerWidth: 669)
+            assertReaderDividerResizes(list: list, containerWidth: splitWidth, in: app)
             XCTAssertTrue(forum.isHittable)
         }
+
+        rotate.tap()
+        XCTAssertTrue(row.waitForNonExistence(timeout: 8))
+        XCTAssertTrue(title.waitForExistence(timeout: 8))
+        XCTAssertEqual(title.value as? String ?? title.label, originalTitle)
         resize.tap()
         XCTAssertTrue(row.waitForNonExistence(timeout: 8))
         XCTAssertTrue(title.waitForExistence(timeout: 8))
@@ -6014,20 +6076,30 @@ final class TiebaPureUITests: XCTestCase {
         openFirstThread(in: app)
         let title = app.descendants(matching: .any)["thread-main-title"]
         XCTAssertTrue(title.waitForExistence(timeout: 8))
-        assertReaderDividerResizes(list: app.scrollViews["home-feed-scroll-view"], containerWidth: app.frame.width)
+        assertReaderDividerResizes(
+            list: app.scrollViews["home-feed-scroll-view"], containerWidth: app.frame.width, in: app
+        )
         attachScreenshot(named: "reader-resized")
         XCTAssertTrue(row.isHittable)
         XCTAssertTrue(title.exists)
         XCTAssertLessThan(row.frame.maxX, title.frame.minX)
     }
 
-    private func assertReaderDividerResizes(list: XCUIElement, containerWidth: CGFloat) {
+    private func assertReaderDividerResizes(list: XCUIElement, containerWidth: CGFloat, in app: XCUIApplication) {
+        let feedback = app.staticTexts["reader-list-width-percentage"]
+        XCTAssertFalse(feedback.exists, "没有拖动时不显示栏宽提示")
         let startWidth = list.frame.width
         let direction: CGFloat = startWidth < min(containerWidth * 0.47, 500) ? 1 : -1
         let boundary = list.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5))
         let end = boundary.withOffset(CGVector(dx: 60 * direction, dy: 0))
         boundary.press(forDuration: 0.18, thenDragTo: end)
-        XCTAssertGreaterThan((list.frame.width - startWidth) * direction, 12)
+        let finalWidth = list.frame.width
+        XCTAssertGreaterThan((finalWidth - startWidth) * direction, 12)
+        XCTAssertTrue(feedback.exists, "系统分栏改变宽度时应显示左栏占比")
+        let percentage = Double(feedback.label.filter(\.isNumber)) ?? -1
+        XCTAssertEqual(percentage, (finalWidth / containerWidth * 100).rounded(), accuracy: 1)
+        attachScreenshot(named: "reader-divider-percentage")
+        XCTAssertTrue(feedback.waitForNonExistence(timeout: 4), "停止调整后应自动隐藏提示")
     }
 
     func testIPadTabBarBlankSpaceDoesNotSelectOrRefreshHome() throws {

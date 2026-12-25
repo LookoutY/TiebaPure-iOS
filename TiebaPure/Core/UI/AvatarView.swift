@@ -521,9 +521,15 @@ actor TiebaImagePipeline {
 
 #if DEBUG
     private static func syntheticFixtureImage(for url: URL) -> UIImage {
-        let size = url.lastPathComponent.contains("lowres-thumbnail")
-            ? CGSize(width: 80, height: 320)
-            : CGSize(width: 320, height: 1_280)
+        let name = url.lastPathComponent
+        let size: CGSize
+        if name.hasPrefix("paging-"), name.contains("-wide-") {
+            size = CGSize(width: 960, height: 480)
+        } else if name.contains("lowres-thumbnail") {
+            size = CGSize(width: 80, height: 320)
+        } else {
+            size = CGSize(width: 320, height: 1_280)
+        }
         // Thumbnail/original fixture URLs represent the same underlying
         // picture. Seeding them independently made the hero animation morph
         // between unrelated colors and could either mimic or conceal a real

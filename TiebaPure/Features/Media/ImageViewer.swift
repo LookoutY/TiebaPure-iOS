@@ -2542,9 +2542,7 @@ enum FullScreenImageMetadataSchedulingPolicy {
 }
 
 enum FullScreenImagePageResidencyPolicy {
-    /// UIKit may keep every page controller owned by the page-style TabView.
-    /// Bound decoded-image residency independently of that implementation
-    /// detail so long galleries retain only the visible page and its neighbors.
+    /// Keep decoded-image residency independent of the pager's controller cache.
     static func retainsPage(pageIndex: Int, currentIndex: Int) -> Bool {
         abs(pageIndex - currentIndex) <= 1
     }
@@ -3747,6 +3745,99 @@ private final class FullScreenZoomImageController: UIViewController,
     }
 }
 
+private struct FullScreenImagePager<Page: View>: UIViewControllerRepresentable {
+    let pageCount: Int
+    @Binding var selection: Int
+    @ViewBuilder let page: (Int) -> Page
+
+    func makeCoordinator() -> Coordinator { Coordinator(pager: self) }
+
+    func makeUIViewController(context: Context) -> UIPageViewController {
+        // SwiftUI's page-style TabView centers in the safe area even when its
+        // viewport is edge-to-edge. Anchor native pages to the full viewport.
+        let controller = UIPageViewController(transitionStyle: .scroll, navigationOrientation: .horizontal)
+        controller.view.backgroundColor = .black
+        controller.view.clipsToBounds = true
+        controller.dataSource = context.coordinator
+        controller.delegate = context.coordinator
+        controller.setViewControllers(
+            [context.coordinator.controller(at: selection)], direction: .forward, animated: false
+        )
+        return controller
+    }
+
+    func updateUIViewController(_ controller: UIPageViewController, context: Context) {
+        context.coordinator.update(self)
+    }
+
+    final class Coordinator: NSObject, UIPageViewControllerDataSource, UIPageViewControllerDelegate {
+        private var pager: FullScreenImagePager
+        private var pages: [Int: PageController] = [:]
+
+        init(pager: FullScreenImagePager) {
+            self.pager = pager
+        }
+
+        func update(_ pager: FullScreenImagePager) {
+            self.pager = pager
+            for (index, controller) in pages {
+                controller.rootView = pager.page(index)
+            }
+        }
+
+        func controller(at index: Int) -> UIViewController {
+            if let cached = pages[index] { return cached }
+            let controller = PageController(index: index, rootView: pager.page(index))
+            pages[index] = controller
+            return controller
+        }
+
+        func pageViewController(
+            _ pageViewController: UIPageViewController, viewControllerBefore viewController: UIViewController
+        ) -> UIViewController? {
+            guard let page = viewController as? PageController, page.index > 0 else { return nil }
+            return controller(at: page.index - 1)
+        }
+
+        func pageViewController(
+            _ pageViewController: UIPageViewController, viewControllerAfter viewController: UIViewController
+        ) -> UIViewController? {
+            guard let page = viewController as? PageController, page.index + 1 < pager.pageCount else { return nil }
+            return controller(at: page.index + 1)
+        }
+
+        func pageViewController(
+            _ pageViewController: UIPageViewController,
+            didFinishAnimating finished: Bool,
+            previousViewControllers: [UIViewController],
+            transitionCompleted completed: Bool
+        ) {
+            guard completed, let page = pageViewController.viewControllers?.first as? PageController else { return }
+            pages[page.index] = page
+            pages = pages.filter {
+                FullScreenImagePageResidencyPolicy.retainsPage(pageIndex: $0.key, currentIndex: page.index)
+            }
+            pager.selection = page.index
+        }
+    }
+
+    private final class PageController: UIHostingController<Page> {
+        let index: Int
+
+        init(index: Int, rootView: Page) {
+            self.index = index
+            super.init(rootView: rootView)
+            safeAreaRegions = []
+            view.backgroundColor = .black
+        }
+
+        @available(*, unavailable)
+        required dynamic init?(coder: NSCoder) {
+            fatalError("init(coder:) has not been implemented")
+        }
+    }
+}
+
 struct FullScreenImageView: View {
     private let items: [FullScreenImageItem]
     private let saveAction: (URL) async throws -> Void
@@ -3877,14 +3968,9 @@ struct FullScreenImageView: View {
                     zoomableImage(item, index: 0)
                         .ignoresSafeArea()
                 } else {
-                    TabView(selection: $currentIndex) {
-                        ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                            zoomableImage(item, index: index)
-                                .ignoresSafeArea()
-                                .tag(index)
-                        }
+                    FullScreenImagePager(pageCount: items.count, selection: $currentIndex) { index in
+                        zoomableImage(items[index], index: index)
                     }
-                    .tabViewStyle(.page(indexDisplayMode: .never))
                     .ignoresSafeArea()
                 }
             }

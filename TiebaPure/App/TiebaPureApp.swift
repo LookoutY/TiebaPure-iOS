@@ -45,20 +45,39 @@ struct TiebaPureApp: App {
 }
 
 #if DEBUG
-// Exercise both display sizes in one scene, even on runtimes without
+// Exercise the cover and both inner-display orientations in one scene, even without
 // programmatic hinge control. Only used with the offline UI test fixtures.
 private struct ReaderResizeUITestHost: View {
     @State private var expanded = false
+    @State private var landscape = false
+
+    private var targetSize: CGSize {
+        if !expanded { return CGSize(width: 466, height: 678) }
+        return landscape ? CGSize(width: 951, height: 669) : CGSize(width: 669, height: 951)
+    }
 
     var body: some View {
         VStack(spacing: 0) {
-            Button(expanded ? "收起" : "展开") { expanded.toggle() }
-                .minTouchTarget()
-                .accessibilityIdentifier("reader-resize")
-            HomeView(account: nil)
-                .environment(\.horizontalSizeClass, expanded ? .regular : .compact)
-                .frame(width: expanded ? 669 : 466, height: expanded ? 951 : 678)
-                .clipped()
+            HStack {
+                Button(expanded ? "收起" : "展开") { expanded.toggle() }
+                    .minTouchTarget()
+                    .accessibilityIdentifier("reader-resize")
+                Button("旋转") { landscape.toggle() }
+                    .minTouchTarget()
+                    .disabled(!expanded)
+                    .accessibilityIdentifier("reader-rotate")
+            }
+            GeometryReader { proxy in
+                let scale = min(1, proxy.size.width / targetSize.width, proxy.size.height / targetSize.height)
+                HomeView(account: nil)
+                    .environment(\.horizontalSizeClass, expanded ? .regular : .compact)
+                    .readerViewport(onPhone: true)
+                    .frame(width: targetSize.width * scale, height: targetSize.height * scale)
+                    .clipped()
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("reader-test-viewport")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            }
         }
     }
 }

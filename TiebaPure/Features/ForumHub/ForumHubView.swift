@@ -4,7 +4,7 @@ struct ForumHubView: View {
     private static let recentPreviewCount = 4
 
     @EnvironmentObject private var environment: AppEnvironment
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.readerLayoutSizeClass) private var layoutSizeClass
     let account: Account?
 
     @EnvironmentObject private var signCoordinator: ForumSignCoordinator
@@ -40,8 +40,8 @@ struct ForumHubView: View {
             listColumn: { hubColumn }
         )
         .toolbar(.visible, for: .tabBar)
-        .onChange(of: horizontalSizeClass) { sizeClass in
-            bridgeDetailForSizeClassChange(to: sizeClass)
+        .onChange(of: layoutSizeClass) { sizeClass in
+            bridgeDetailForLayoutChange(to: sizeClass)
         }
     }
 
@@ -405,7 +405,7 @@ struct ForumHubView: View {
         followedForums.filter(TiebaContentFilter.shouldKeep(forum:))
     }
 
-    private func bridgeDetailForSizeClassChange(to sizeClass: UserInterfaceSizeClass?) {
+    private func bridgeDetailForLayoutChange(to sizeClass: UserInterfaceSizeClass?) {
         let bridged = ForumHubSplitDetailBridgePolicy.state(
             changingTo: sizeClass,
             navigationPath: navigationPath,
@@ -416,7 +416,7 @@ struct ForumHubView: View {
     }
 
     private func openThreadFromForum(_ route: ReaderSplitThreadRoute) {
-        if horizontalSizeClass == .regular {
+        if layoutSizeClass == .regular {
             splitDetailPath = [route]
         } else {
             navigationPath.append(.thread(route))

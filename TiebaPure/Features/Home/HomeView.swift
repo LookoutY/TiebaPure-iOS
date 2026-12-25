@@ -5,7 +5,7 @@ struct HomeView: View {
     @EnvironmentObject private var environment: AppEnvironment
     @EnvironmentObject private var contentSubmissionSettingsStore: ContentSubmissionSettingsStore
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.readerLayoutSizeClass) private var layoutSizeClass
     @Environment(\.readerUsesVerticalBar) private var readerUsesVerticalBar
     @Environment(\.readingPreferences) private var readingPreferences
     let account: Account?
@@ -41,7 +41,7 @@ struct HomeView: View {
             openThreadInCompact: { openThreadInCompactStack($0) },
             listColumn: { feedColumn },
             detailRoot: { placeholder in
-                // Regular width routes global search into the detail column so
+                // Split mode routes global search into the detail column so
                 // the feed list stays visible and drivable next to it.
                 placeholder
                     .navigationDestination(isPresented: splitSearchIsActive) {
@@ -55,8 +55,8 @@ struct HomeView: View {
             }
         )
         .toolbar(.visible, for: .tabBar)
-        .onChange(of: horizontalSizeClass) { sizeClass in
-            foldNavigationForSizeClassChange(to: sizeClass)
+        .onChange(of: layoutSizeClass) { sizeClass in
+            bridgeDetailForLayoutChange(to: sizeClass)
         }
         .onChange(of: refreshToken) { _ in
             // Observe outside the feed's navigation destination so reselecting
@@ -219,7 +219,7 @@ struct HomeView: View {
     }
 
     private var usesSplitDetailLayout: Bool {
-        horizontalSizeClass == .regular
+        layoutSizeClass == .regular
     }
 
     // Search presents in exactly one column per layout: the feed stack when
@@ -310,9 +310,7 @@ struct HomeView: View {
         )
     }
 
-    /// Keeps the open thread when the split layout appears or collapses
-    /// mid-session (e.g. iPad Split View resizes across the width threshold).
-    private func foldNavigationForSizeClassChange(to sizeClass: UserInterfaceSizeClass?) {
+    private func bridgeDetailForLayoutChange(to sizeClass: UserInterfaceSizeClass?) {
         let bridged = HomeSplitDetailBridgePolicy.state(
             changingTo: sizeClass,
             navigationPath: navigationPath,
